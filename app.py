@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import json
 import os
 import platform
 import re
@@ -40,7 +41,21 @@ QUALITIES = ("best", "1080", "720", "480", "360", "audio")
 
 # Version of this app. On every start the page asks the website (version.json in
 # the repository) whether a newer version exists and offers a one-click update.
-APP_VERSION = "2.2.1"
+# It is read from the bundled version.json so the two can never drift apart
+# (a stale hard-coded constant made the app offer the same update forever).
+def _read_app_version():
+    try:
+        with open(os.path.join(BASE_DIR, "version.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+        value = data.get("version") if isinstance(data, dict) else None
+        if isinstance(value, str) and value.strip():
+            return value.strip()[:20]
+    except (OSError, ValueError):
+        pass
+    return "2.2.2"
+
+
+APP_VERSION = _read_app_version()
 UPDATE_BASE = os.environ.get("UPDATE_BASE", "https://raw.githubusercontent.com/HACKERX6661/yt-downloader/main").strip().rstrip("/")
 UPDATE_FILES = ("app.py", "index.html", "i18n.js", "requirements.txt", "manifest.webmanifest", "sw.js",
                 "icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png",
