@@ -44,7 +44,7 @@ Free Render instances sleep after ~15 minutes idle; the first request after that
 
 Hosting providers' IPs are often flagged by YouTube. Two optional environment variables fix this - set them on the backend host:
 
-- `YTDLP_COOKIES_B64` - base64 of a Netscape `cookies.txt` exported from a browser where you are logged in to YouTube. On Windows: `certutil -encode cookies.txt cookies.b64` and paste the single-line base64. (Or set `YTDLP_COOKIES_FILE` to a file path.)
+- Cookies (recommended on Render): export `cookies.txt` from a browser logged in to YouTube (extension "Get cookies.txt LOCALLY"), then in Render: **Environment > Secret Files > Add Secret File**, filename `cookies.txt`; and add env var `YTDLP_COOKIES_FILE` = `/etc/secrets/cookies.txt`. Alternatively set `YTDLP_COOKIES_B64` to the base64 of the file on hosts that only allow env vars.
 - `YTDLP_PROXY` - a proxy URL, e.g. `http://user:pass@host:port`.
 - `ALLOWED_ORIGINS` - defaults to `*`; set it to `https://hackerx6661.github.io` to allow only your page.
 
