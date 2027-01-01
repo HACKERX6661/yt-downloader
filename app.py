@@ -112,7 +112,7 @@ def _friendly_error(raw):
     """Turn yt-dlp's raw error text into something a user can act on."""
     text = re.sub(r"^ERROR:\s*", "", str(raw)).strip()
     lower = text.lower()
-    if "sign in to confirm" in lower or "not a bot" in lower:
+    if "sign in to confirm" in lower or "not a bot" in lower or "no player url available" in lower:
         return (
             "YouTube is asking this server to prove it is not a bot. "
             "This usually happens on hosting providers' IPs. "
