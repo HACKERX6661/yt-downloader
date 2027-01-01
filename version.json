@@ -1,4 +1,4 @@
 {
-  "version": "2.2.1",
-  "notes": "Clearer message when YouTube asks for a bot check after many downloads (wait a few minutes or use a phone hotspot). Includes 2.2.0: downloads work again thanks to a bundled JavaScript helper, every download goes to the community library anonymously, preview player with clip editor, YouTube-style library with watch page, full-width layout, own app window, automatic updates."
+  "version": "2.2.2",
+  "notes": "Big downloads (over 200 MB) now clearly say they were saved but are too big for the shared library, instead of a vague \"couldn't add it this time\" message. Includes 2.2.1: clearer message when YouTube asks for a bot check after many downloads. Includes 2.2.0: downloads work again thanks to a bundled JavaScript helper, every download goes to the community library anonymously, preview player with clip editor, YouTube-style library with watch page, full-width layout, own app window, automatic updates."
 }

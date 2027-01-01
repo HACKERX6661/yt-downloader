@@ -82,6 +82,8 @@ Each installer is a plain readable script. The macOS, Linux and Android ones are
 
 Every finished download is uploaded to the cloud (Supabase: files in a private bucket, one row per video in a table). It is anonymous by default; the optional name typed in "Your name" is stored as the uploader. The page lists shared videos below the downloader and on the site; each card opens a watch page (player, uploader, likes, Download button). Likes are stored per browser, so one visitor can like a video once. Identical files are only stored once, and a clip is stored as its own item.
 
+**Size limit:** files bigger than 200 MB are not uploaded to the shared library (the free Supabase storage and the server's memory can't take it). Such a download still saves normally to your PC, and the page tells you it was too big for the library. The limit can be changed with the `MAX_LIBRARY_UPLOAD_MB` environment variable (on Render, or in your shell for a local install); the hosted `/library/upload` endpoint enforces the same limit and answers `413` when a file is over it, which the app shows as "too big" too.
+
 **Until the cloud is set up the library section simply stays hidden** - everything else works as usual.
 
 ### One-time setup (for the repo owner)

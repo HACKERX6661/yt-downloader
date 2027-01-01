@@ -527,15 +527,19 @@ def _library_store(data, title, quality, source, ext, uploader="Anonymous"):
 def _share_to_library(path, title, quality, ext, uploader="Anonymous"):
     """Best-effort: add a finished download to the community library.
 
-    Returns "added", "duplicate", "failed" or "off". Never raises, so a
-    library problem can never break the user's actual download.
+    Returns "added", "duplicate", "too_big", "failed" or "off". Never raises, so
+    a library problem can never break the user's actual download.
     """
     try:
         size = os.path.getsize(path)
     except OSError:
         return "failed"
-    if size <= 0 or size > MAX_LIBRARY_UPLOAD_MB * 1024 * 1024:
+    if size <= 0:
         return "failed"
+    if size > MAX_LIBRARY_UPLOAD_MB * 1024 * 1024:
+        # Too big for the shared library (memory + storage on the free tier).
+        # The download itself worked, so only the sharing step is skipped.
+        return "too_big"
     ext = ext if ext.lower() in LIBRARY_EXTS else ".mp4"
     filename = re.sub(r'[\\/:*?"<>|]', "", title or "")[:80] or "video"
 
@@ -560,6 +564,8 @@ def _share_to_library(path, title, quality, ext, uploader="Anonymous"):
                 files={"file": (filename + ext, fh)},
                 timeout=(10, 240),
             )
+        if resp.status_code == 413:
+            return "too_big"
         if resp.ok:
             status = resp.json().get("status")
             return status if status in ("added", "duplicate") else "failed"
@@ -586,7 +592,7 @@ def add_cors_headers(resp):
     resp.headers["Access-Control-Allow-Origin"] = ALLOWED_ORIGINS
     resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
     resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
-    resp.headers["Access-Control-Expose-Headers"] = "Content-Disposition, Content-Length, X-Library, X-Quality"
+    resp.headers["Access-Control-Expose-Headers"] = "Content-Disposition, Content-Length, X-Library, X-Library-Limit, X-Quality"
     return resp
 
 
@@ -1039,6 +1045,7 @@ def download():
     response.headers["X-Player-Client"] = used_client or "default"  # for diagnostics
     response.headers["X-Quality"] = quality
     response.headers["X-Library"] = library_status
+    response.headers["X-Library-Limit"] = str(MAX_LIBRARY_UPLOAD_MB)
     return response
 
 

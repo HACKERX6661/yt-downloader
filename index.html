@@ -1159,16 +1159,17 @@
                 setTimeout(() => URL.revokeObjectURL(link.href), 60 * 1000);
 
                 const library = resp.headers.get("X-Library") || "off";
-                let doneKey = "js.saved";
-                if (library === "added") doneKey += "+js.libAdded";
-                else if (library === "duplicate") doneKey += "+js.libDup";
-                else if (library === "failed") doneKey += "+js.libFail";
+                const libraryLimit = parseInt(resp.headers.get("X-Library-Limit") || "0", 10) || 0;
                 let done = t("js.saved", { name: filename, size: mb(blob.size) });
                 if (library === "added") done += t("js.libAdded");
                 else if (library === "duplicate") done += t("js.libDup");
+                else if (library === "too_big") {
+                  // Saving worked; only sharing is skipped because of the size limit.
+                  done += t("js.libTooBig", { size: mb(blob.size), limit: libraryLimit });
+                }
                 else if (library === "failed") done += t("js.libFail");
                 // remember the translated parts so a language switch re-renders correctly
-                statusState = { downloadDone: { name: filename, size: mb(blob.size), suffix: library }, isError: false };
+                statusState = { downloadDone: { name: filename, size: mb(blob.size), suffix: library, limit: libraryLimit }, isError: false };
                 $("msg").textContent = done;
                 $("msg").className = "mt-4 min-h-[1.25rem] break-words text-sm text-gray-400";
 
@@ -1584,6 +1585,7 @@
                     let text = t("js.saved", { name: info.name, size: info.size });
                     if (info.suffix === "added") text += t("js.libAdded");
                     else if (info.suffix === "duplicate") text += t("js.libDup");
+                    else if (info.suffix === "too_big") text += t("js.libTooBig", { size: info.size, limit: info.limit || 0 });
                     else if (info.suffix === "failed") text += t("js.libFail");
                     $("msg").textContent = text;
                 } else if (statusState.key) {
