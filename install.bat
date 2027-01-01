@@ -51,9 +51,10 @@ if not exist "%INSTALL_DIR%\.venv\Scripts\python.exe" (
   "%PYEXE%" -m venv "%INSTALL_DIR%\.venv"
   if errorlevel 1 goto :failed
   "%INSTALL_DIR%\.venv\Scripts\python.exe" -m pip install --quiet --upgrade pip
-  "%INSTALL_DIR%\.venv\Scripts\python.exe" -m pip install --quiet -r "%INSTALL_DIR%\requirements.txt"
-  if errorlevel 1 goto :failed
 )
+REM Also on an existing install: a new version may need a new package.
+"%INSTALL_DIR%\.venv\Scripts\python.exe" -m pip install --quiet --disable-pip-version-check -r "%INSTALL_DIR%\requirements.txt"
+if errorlevel 1 goto :failed
 
 REM ---------- 4. Find ffmpeg; install it if missing ----------
 set "HAVE_FFMPEG="
