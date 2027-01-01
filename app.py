@@ -215,6 +215,7 @@ def health():
             "status": "ok",
             "service": "yt-downloader",
             "ffmpeg": bool(_find_ffmpeg()),
+            "client_fallbacks": True,
             "endpoints": {"download": "POST /download (form field: url)"},
         }
     )
