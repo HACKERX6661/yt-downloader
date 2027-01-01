@@ -35,6 +35,19 @@ MERGED_FORMAT = (
 )
 SINGLE_FORMAT = "best[ext=mp4][vcodec!=none][acodec!=none]/best[acodec!=none]/best"
 
+# YouTube decides whether to demand a "confirm you're not a bot" login check based
+# on the IP and on which app/client the request claims to come from. The default
+# client is blocked on hosting providers' IPs, so if we hit that wall we retry
+# with other clients - they are blocked at different times.
+BOT_CHECK_CLIENTS = ("tv", "ios", "android_vr", "mweb", "web_embedded", "web_safari", "tv_simply")
+# Errors that another client might get past. Anything else (private video,
+# unsupported link, ...) is a definite answer and is reported straight away.
+CLIENT_RETRY_MARKERS = (
+    "sign in to confirm", "not a bot", "403", "429", "unable to download video data",
+    "requested format is not available", "no video formats found", "failed to extract",
+    "player client", "unable to extract", "po token",
+)
+
 
 def _cookies_path():
     """Return a usable cookies file path, or None."""
@@ -65,7 +78,7 @@ def _find_ffmpeg():
     return shutil.which("ffmpeg")
 
 
-def _ydl_options(workdir, ffmpeg):
+def _ydl_options(workdir, ffmpeg, client=None):
     has_ffmpeg = bool(ffmpeg)
     opts = {
         "format": MERGED_FORMAT if has_ffmpeg else SINGLE_FORMAT,
@@ -81,6 +94,8 @@ def _ydl_options(workdir, ffmpeg):
     }
     if has_ffmpeg:
         opts["ffmpeg_location"] = ffmpeg
+    if client:
+        opts["extractor_args"] = {"youtube": {"player_client": [client]}}
     cookies = _cookies_path()
     if cookies:
         opts["cookiefile"] = cookies
@@ -139,6 +154,12 @@ def _is_transient(exc):
     """Errors that are worth one automatic retry (fresh URLs / rate limits)."""
     lower = str(exc).lower()
     return any(marker in lower for marker in ("403", "429", "unable to download video data", "timed out"))
+
+
+def _may_need_other_client(exc):
+    """True if retrying with a different YouTube client could plausibly succeed."""
+    lower = str(exc).lower()
+    return any(marker in lower for marker in CLIENT_RETRY_MARKERS)
 
 
 def _is_valid_url(value):
@@ -208,35 +229,45 @@ def download():
         return _error("Please provide a valid http(s) link.")
 
     ffmpeg = _find_ffmpeg()
-    info, result, workdir = {}, None, None
+    info, result, workdir, used_client, first_error = {}, None, None, None, None
 
     # yt-dlp downloads the stream(s) to a per-request temp dir and, when ffmpeg is
-    # present, merges video + audio into a single MP4. One automatic retry covers
-    # transient YouTube 403/429 responses (the second attempt gets fresh URLs).
-    for attempt in range(2):
-        workdir = tempfile.mkdtemp(prefix="ytdl_")
-        try:
-            with yt_dlp.YoutubeDL(_ydl_options(workdir, ffmpeg)) as ydl:
-                info = ydl.extract_info(url, download=True) or {}
-            result = _pick_result_file(workdir)
-            if result:
+    # present, merges video + audio into a single MP4. First try the default client
+    # (retrying once on a transient 403/429); if YouTube asks for a bot check or
+    # refuses the download, retry with the alternative clients listed above.
+    for client in (None,) + BOT_CHECK_CLIENTS:
+        for attempt in range(2 if client is None else 1):
+            workdir = tempfile.mkdtemp(prefix="ytdl_")
+            try:
+                with yt_dlp.YoutubeDL(_ydl_options(workdir, ffmpeg, client)) as ydl:
+                    info = ydl.extract_info(url, download=True) or {}
+                result = _pick_result_file(workdir)
+                if result:
+                    used_client = client
+                    break
+                shutil.rmtree(workdir, ignore_errors=True)
+                result, workdir = None, None
                 break
-            shutil.rmtree(workdir, ignore_errors=True)
-            result, workdir = None, None
-        except yt_dlp.utils.DownloadError as exc:
-            shutil.rmtree(workdir, ignore_errors=True)
-            result, workdir = None, None
-            if attempt == 0 and _is_transient(exc):
-                continue
-            return _error(_friendly_error(exc), 502)
-        except Exception as exc:  # unexpected extractor crash
-            shutil.rmtree(workdir, ignore_errors=True)
-            return _error("Download failed: " + _friendly_error(exc), 502)
+            except yt_dlp.utils.DownloadError as exc:
+                shutil.rmtree(workdir, ignore_errors=True)
+                result, workdir = None, None
+                if first_error is None:
+                    first_error = exc
+                if client is None and attempt == 0 and _is_transient(exc):
+                    continue  # transient: retry the default client once
+                if _may_need_other_client(exc):
+                    break  # a different client might get past this
+                return _error(_friendly_error(exc), 502)  # definite answer
+            except Exception as exc:  # unexpected extractor crash
+                shutil.rmtree(workdir, ignore_errors=True)
+                return _error("Download failed: " + _friendly_error(exc), 502)
+        if result:
+            break
 
     if not result:
         if workdir:
             shutil.rmtree(workdir, ignore_errors=True)
-        return _error("The server finished without producing a file.", 502)
+        return _error(_friendly_error(first_error) if first_error else "The server finished without producing a file.", 502)
 
     if info.get("_type") == "playlist" and info.get("entries"):
         info = next((entry for entry in info["entries"] if entry), info)
@@ -265,6 +296,7 @@ def download():
     response.headers["Content-Disposition"] = _content_disposition(title, ext)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Accel-Buffering"] = "no"
+    response.headers["X-Player-Client"] = used_client or "default"  # for diagnostics
     return response
 
 
