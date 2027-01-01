@@ -36,7 +36,7 @@ if not exist "%INSTALL_DIR%" (
   pause
   exit /b 1
 )
-for %%F in (app.py index.html i18n.js requirements.txt icon.ico uninstall.bat) do (
+for %%F in (app.py index.html i18n.js requirements.txt icon.ico uninstall.bat manifest.webmanifest sw.js icon.png icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png) do (
   if exist "%~dp0%%F" copy /y "%~dp0%%F" "%INSTALL_DIR%\%%F" >nul
 )
 if not exist "%INSTALL_DIR%\app.py" (

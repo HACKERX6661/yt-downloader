@@ -5,6 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Direct Downloader</title>
     <link rel="icon" href="icon.ico" type="image/x-icon">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="theme-color" content="#05050b">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Downloader">
+    <meta name="description" content="Download YouTube videos on your PC, or from the community library on your phone.">
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         :root { color-scheme: dark; }
@@ -76,8 +84,17 @@
         .chip { transition: border-color .15s, background .15s, transform .15s; }
         .chip:hover { border-color: rgba(129,140,248,.5); background: rgba(129,140,248,.12); transform: translateY(-1px); }
         .chip-title { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* ---------- mock browser traffic lights ---------- */
+        .tl-dot { animation: tlBounce 1.8s ease-in-out infinite; box-shadow: 0 0 10px 0 currentColor; }
+        .tl-dot:nth-child(1) { color: #f87171; }
+        .tl-dot:nth-child(2) { color: #facc15; animation-delay: .22s; }
+        .tl-dot:nth-child(3) { color: #34d399; animation-delay: .44s; }
+        @keyframes tlBounce {
+            0%, 60%, 100% { transform: translateY(0) scale(1); opacity: .65; }
+            30% { transform: translateY(-7px) scale(1.25); opacity: 1; }
+        }
         @media (prefers-reduced-motion: reduce) {
-            .fade-up, .blob, .drop-pulse { animation: none; }
+            .fade-up, .blob, .drop-pulse, .tl-dot { animation: none; }
         }
     </style>
 </head>
@@ -114,71 +131,181 @@
     </header>
 
     <!-- ============ APP VIEW (opened from the installed app / start.bat / ?api=) ============ -->
-    <main id="app" class="mx-auto hidden max-w-xl px-6 pb-16 pt-6">
-        <div class="fade-up text-center">
-            <span class="glass-soft inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium text-emerald-300">
-                <span class="relative flex h-1.5 w-1.5">
-                    <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60"></span>
-                    <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+    <main id="app" class="mx-auto hidden w-full max-w-[1440px] px-4 pb-16 pt-2 sm:px-6">
+        <div class="fade-up flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <span class="glass-soft inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium text-emerald-300">
+                    <span class="relative flex h-1.5 w-1.5">
+                        <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60"></span>
+                        <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                    </span>
+                    <span data-i18n="app.badge">Running on this PC</span>
                 </span>
-                <span data-i18n="app.badge">Running on this PC</span>
-            </span>
-            <h1 class="mt-5 text-4xl font-bold tracking-tight sm:text-5xl" data-i18n-html="app.title">Grab a <span class="text-gradient">video</span>.</h1>
-            <p class="mx-auto mt-3 max-w-md text-gray-400" data-i18n="app.sub">Paste a YouTube link or drag one in from your browser. The file is saved straight to your Downloads folder.</p>
-        </div>
-
-        <div id="dropzone" class="fade-up d1 glass mt-10 rounded-3xl p-6 shadow-2xl shadow-black/50 sm:p-7">
-            <label for="url" class="mb-2 block text-xs font-semibold uppercase tracking-wider text-gray-400" data-i18n="app.urlLabel">Video link</label>
-            <div class="flex gap-2">
-                <input id="url" type="url" autocomplete="off" spellcheck="false" data-i18n-ph="app.urlPh" placeholder="https://www.youtube.com/watch?v=..."
-                       class="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-white placeholder-gray-600 outline-none transition focus:border-indigo-400/60 focus:ring-4 focus:ring-indigo-500/15">
-                <button id="paste" type="button" onclick="pasteLink()"
-                        class="glass-soft inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-3 text-sm font-medium text-gray-200 transition hover:bg-white/10 active:scale-[.98]">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>
-                    <span data-i18n="app.paste">Paste</span>
-                </button>
+                <h1 class="mt-4 text-4xl font-bold tracking-tight sm:text-5xl" data-i18n-html="app.title">Grab a <span class="text-gradient">video</span>.</h1>
+                <p class="mt-2 max-w-2xl text-gray-400" data-i18n="app.sub">Paste a YouTube link or drag one in from your browser. The file is saved straight to your Downloads folder.</p>
             </div>
-            <div class="mt-4 flex items-center justify-between gap-4">
-                <label for="quality" class="text-xs font-semibold uppercase tracking-wider text-gray-400" data-i18n="app.quality">Quality</label>
-                <div class="relative w-56 max-w-[62%]">
-                    <select id="quality" class="w-full cursor-pointer appearance-none rounded-xl border border-white/10 bg-black/40 py-2.5 pl-3 pr-9 text-sm text-gray-200 outline-none transition focus:border-indigo-400/60 focus:ring-4 focus:ring-indigo-500/15">
-                        <option value="best" selected data-i18n="q.best">Best available</option>
-                        <option value="1080" data-i18n="q.1080">1080p (Full HD)</option>
-                        <option value="720" data-i18n="q.720">720p (HD)</option>
-                        <option value="480" data-i18n="q.480">480p</option>
-                        <option value="360" data-i18n="q.360">360p</option>
-                        <option value="audio" data-i18n="q.audio">Audio only (M4A)</option>
-                    </select>
-                    <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-                </div>
-            </div>
-            <label class="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-white/[.03] px-4 py-3 transition hover:bg-white/[.06]">
-                <input id="share" type="checkbox" checked class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-indigo-500">
-                <span class="text-sm text-gray-200"><span data-i18n="app.share">Add to community library</span>
-                    <span class="mt-0.5 block text-xs leading-relaxed text-gray-500" data-i18n="app.shareHint">Shares this video so other people can download it too. Untick to keep it just for yourself.</span>
-                </span>
-            </label>
-            <button id="btn" onclick="start()"
-                    class="glow-btn mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-fuchsia-500 py-3.5 font-semibold transition hover:brightness-110 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50">
-                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
-                <span data-i18n="app.download">Download</span>
+            <button id="open-folder" type="button" onclick="openDownloads()"
+                    class="glass-soft inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-xl px-4 py-2.5 text-sm font-medium text-gray-200 transition hover:bg-white/10 active:scale-[.98] sm:self-auto">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+                <span data-i18n="app.openFolder">Open Downloads folder</span>
             </button>
-            <div id="bar" class="mt-5 hidden h-2 w-full overflow-hidden rounded-full bg-white/10">
-                <div id="fill" class="h-full w-0 rounded-full bg-gradient-to-r from-indigo-400 to-fuchsia-400 transition-all duration-200"></div>
-            </div>
-            <p id="msg" class="mt-4 min-h-[1.25rem] break-words text-sm text-gray-400"></p>
-            <p class="mt-1 flex items-center justify-center gap-2 text-center text-xs text-gray-600">
-                <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
-                <span data-i18n="app.dropHint">or drag a YouTube link here from your browser</span>
-            </p>
         </div>
 
-        <div id="recent-wrap" class="fade-up d2 mt-6 hidden">
-            <p class="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-gray-500" data-i18n="app.recent">Recent downloads</p>
-            <div id="recent" class="flex flex-wrap gap-2"></div>
-        </div>
+        <div class="mt-6 grid items-start gap-5 lg:grid-cols-12">
+            <!-- LEFT: download form -->
+            <section id="dropzone" class="glass fade-up d1 rounded-3xl p-5 shadow-2xl shadow-black/40 sm:p-6 lg:col-span-5 xl:col-span-4">
+                <label for="url" class="mb-2 block text-xs font-semibold uppercase tracking-wider text-gray-400" data-i18n="app.urlLabel">Video link</label>
+                <div class="flex gap-2">
+                    <input id="url" type="url" autocomplete="off" spellcheck="false" data-i18n-ph="app.urlPh" placeholder="https://www.youtube.com/watch?v=..."
+                           class="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-white placeholder-gray-600 outline-none transition focus:border-indigo-400/60 focus:ring-4 focus:ring-indigo-500/15">
+                    <button id="paste" type="button" onclick="pasteLink()"
+                            class="glass-soft inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-3 text-sm font-medium text-gray-200 transition hover:bg-white/10 active:scale-[.98]">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>
+                        <span data-i18n="app.paste">Paste</span>
+                    </button>
+                </div>
+                <!-- compact link info (filled in by loadPreview) -->
+                <div id="preview" class="mt-3 hidden overflow-hidden rounded-2xl border border-white/10 bg-black/30">
+                    <div id="preview-loading" class="flex items-center gap-3 p-3">
+                        <div class="h-16 w-28 shrink-0 animate-pulse rounded-lg bg-white/10 sm:h-[4.5rem] sm:w-32"></div>
+                        <div class="flex-1 space-y-2">
+                            <div class="h-3 w-3/4 animate-pulse rounded bg-white/10"></div>
+                            <div class="h-3 w-1/2 animate-pulse rounded bg-white/10"></div>
+                        </div>
+                    </div>
+                    <div id="preview-body" class="hidden p-3">
+                        <div class="flex gap-3">
+                            <div class="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-indigo-500/40 to-fuchsia-500/30 sm:w-36">
+                                <img id="preview-thumb" alt="" referrerpolicy="no-referrer" class="h-full w-full object-cover">
+                                <span id="preview-live" class="absolute left-1.5 top-1.5 hidden items-center gap-1 rounded bg-red-500 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"><span class="h-1.5 w-1.5 rounded-full bg-white"></span><span data-i18n="info.live">LIVE now</span></span>
+                                <span id="preview-dur" class="absolute bottom-1.5 right-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white"></span>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p id="preview-title" class="line-clamp-2 text-sm font-semibold leading-snug text-gray-100"></p>
+                                <p id="preview-meta" class="mt-1 text-xs text-gray-400"></p>
+                                <p id="preview-playlist" class="mt-1.5 hidden text-xs leading-relaxed text-fuchsia-200"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-center justify-between gap-4">
+                    <label for="quality" class="text-xs font-semibold uppercase tracking-wider text-gray-400" data-i18n="app.quality">Quality</label>
+                    <div class="relative w-56 max-w-[62%]">
+                        <select id="quality" class="w-full cursor-pointer appearance-none rounded-xl border border-white/10 bg-black/40 py-2.5 pl-3 pr-9 text-sm text-gray-200 outline-none transition focus:border-indigo-400/60 focus:ring-4 focus:ring-indigo-500/15">
+                            <option value="best" selected data-i18n="q.best">Best available</option>
+                            <option value="1080" data-i18n="q.1080">1080p (Full HD)</option>
+                            <option value="720" data-i18n="q.720">720p (HD)</option>
+                            <option value="480" data-i18n="q.480">480p</option>
+                            <option value="360" data-i18n="q.360">360p</option>
+                            <option value="audio" data-i18n="q.audio">Audio only (M4A)</option>
+                        </select>
+                        <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </div>
+                </div>
+                <div class="mt-4 rounded-xl border border-white/10 bg-white/[.03] px-4 py-3 transition hover:bg-white/[.06]">
+                    <label class="flex cursor-pointer items-center gap-3 text-sm text-gray-200">
+                        <input id="clip-toggle" type="checkbox" class="h-4 w-4 shrink-0 cursor-pointer accent-indigo-500">
+                        <svg class="h-4 w-4 shrink-0 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M8.12 8.12 12 12"/></svg>
+                        <span data-i18n="app.clip">Download only a part (clip)</span>
+                    </label>
+                    <div id="clip-fields" class="mt-3 hidden rounded-xl border border-white/10 bg-black/30 p-3">
+                        <div class="flex items-end gap-3">
+                            <label class="flex-1">
+                                <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-gray-500" data-i18n="app.clipStart">Start</span>
+                                <input id="clip-start" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="0:00" data-i18n-ph="app.clipPh" data-i18n-aria="app.clipStart" aria-label="Start"
+                                       class="w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm tabular-nums text-gray-100 outline-none transition focus:border-indigo-400/60 focus:ring-4 focus:ring-indigo-500/15 placeholder-gray-600">
+                            </label>
+                            <span class="pb-2 text-gray-500">&rarr;</span>
+                            <label class="flex-1">
+                                <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-gray-500" data-i18n="app.clipEnd">End</span>
+                                <input id="clip-end" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="0:00" data-i18n-ph="app.clipPh" data-i18n-aria="app.clipEnd" aria-label="End"
+                                       class="w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm tabular-nums text-gray-100 outline-none transition focus:border-indigo-400/60 focus:ring-4 focus:ring-indigo-500/15 placeholder-gray-600">
+                            </label>
+                        </div>
+                        <p class="mt-2 text-xs leading-relaxed text-gray-500" data-i18n="app.clipHint">Example: 0:30 to 1:15. Leave End empty to download to the end of the video.</p>
+                    </div>
+                </div>
+                <label class="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-white/[.03] px-4 py-3 transition hover:bg-white/[.06]">
+                    <input id="share" type="checkbox" checked class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-indigo-500">
+                    <span class="text-sm text-gray-200"><span data-i18n="app.share">Add to community library</span>
+                        <span class="mt-0.5 block text-xs leading-relaxed text-gray-500" data-i18n="app.shareHint">Shares this video so other people can download it too. Untick to keep it just for yourself.</span>
+                    </span>
+                </label>
+                <div id="share-name-wrap" class="mt-3 flex items-center gap-3">
+                    <label for="share-name" class="shrink-0 text-xs font-semibold uppercase tracking-wider text-gray-400" data-i18n="app.nameLabel">Your name</label>
+                    <input id="share-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" data-i18n-ph="app.namePh" placeholder="Anonymous"
+                           class="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-gray-100 outline-none transition focus:border-indigo-400/60 focus:ring-4 focus:ring-indigo-500/15 placeholder-gray-600">
+                </div>
+                <button id="btn" onclick="start()"
+                        class="glow-btn mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-fuchsia-500 py-3.5 font-semibold transition hover:brightness-110 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+                    <span data-i18n="app.download">Download</span>
+                </button>
+                <div id="bar" class="mt-5 hidden h-2 w-full overflow-hidden rounded-full bg-white/10">
+                    <div id="fill" class="h-full w-0 rounded-full bg-gradient-to-r from-indigo-400 to-fuchsia-400 transition-all duration-200"></div>
+                </div>
+                <p id="msg" class="mt-4 min-h-[1.25rem] break-words text-sm text-gray-400"></p>
+                <p class="mt-1 flex items-center justify-center gap-2 text-center text-xs text-gray-600">
+                    <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+                    <span data-i18n="app.dropHint">or drag a YouTube link here from your browser</span>
+                </p>
+            </section>
 
-        <p class="fade-up d3 mx-auto mt-8 max-w-md text-center text-xs leading-relaxed text-gray-600" data-i18n="app.note">Everything runs on this PC. Videos are only shared if &ldquo;Add to community library&rdquo; is ticked.</p>
+            <!-- RIGHT: player + clip editor, recent downloads -->
+            <section class="fade-up d2 flex min-w-0 flex-col gap-5 lg:col-span-7 xl:col-span-8">
+                <div class="glass rounded-3xl p-4 shadow-2xl shadow-black/40 sm:p-5">
+                    <div id="stage-empty" class="flex min-h-[280px] flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-black/20 px-6 py-10 text-center">
+                        <span class="grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-indigo-500/30 to-fuchsia-500/30">
+                            <svg class="h-7 w-7 translate-x-0.5 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>
+                        </span>
+                        <p class="mt-4 text-base font-semibold text-gray-200" data-i18n="app.stageTitle">Preview and clip editor</p>
+                        <p class="mt-1 max-w-md text-sm leading-relaxed text-gray-500" data-i18n="app.stageEmpty">Paste a YouTube link on the left: the video shows up here, and you can pick the exact part you want to keep.</p>
+                    </div>
+                    <div id="stage-player" class="hidden">
+                        <div class="relative aspect-video w-full overflow-hidden rounded-2xl bg-black">
+                            <div id="yt-player" class="absolute inset-0 h-full w-full"></div>
+                            <div id="yt-fallback" class="absolute inset-0 hidden items-center justify-center bg-black">
+                                <img id="yt-fallback-img" alt="" referrerpolicy="no-referrer" class="h-full w-full object-cover opacity-70">
+                            </div>
+                        </div>
+                        <div id="clip-editor" class="mt-4 hidden rounded-2xl border border-white/10 bg-black/25 p-4">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <h2 class="flex items-center gap-2 text-sm font-semibold text-gray-100">
+                                    <svg class="h-4 w-4 text-indigo-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M8.12 8.12 12 12"/></svg>
+                                    <span data-i18n="clip.editor">Clip editor</span>
+                                </h2>
+                                <div class="flex gap-2">
+                                    <button id="clip-set-start" type="button" class="glass-soft inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-indigo-200 transition hover:bg-white/10 active:scale-[.98]">
+                                        <span class="h-2 w-2 rounded-full bg-indigo-400"></span><span data-i18n="clip.setStart">Set start</span>
+                                    </button>
+                                    <button id="clip-set-end" type="button" class="glass-soft inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-fuchsia-200 transition hover:bg-white/10 active:scale-[.98]">
+                                        <span class="h-2 w-2 rounded-full bg-fuchsia-400"></span><span data-i18n="clip.setEnd">Set end</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="clip-bar" class="relative mt-4 h-10 w-full cursor-pointer overflow-hidden rounded-xl border border-white/10 bg-white/5" role="slider" aria-label="Timeline">
+                                <div id="clip-sel" class="absolute inset-y-0 hidden bg-indigo-500/35"></div>
+                                <div id="clip-head" class="absolute inset-y-0 left-0 w-0.5 bg-white/80"></div>
+                            </div>
+                            <div class="mt-2 flex items-center justify-between text-[11px] tabular-nums text-gray-500">
+                                <span id="clip-pos">0:00</span>
+                                <span id="clip-range" class="font-medium text-gray-300"></span>
+                                <span id="clip-total"></span>
+                            </div>
+                            <p id="clip-note" class="mt-2 text-xs leading-relaxed text-gray-500" data-i18n="clip.note">Press play, then hit "Set start" and "Set end" at the right moments. You can also just type the times on the left.</p>
+                            <p id="clip-note-off" class="mt-2 hidden text-xs leading-relaxed text-amber-200/80" data-i18n="clip.needPlayer">Live preview works for YouTube links. You can still type the start and end times on the left.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="recent-wrap" class="hidden">
+                    <p class="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-gray-500" data-i18n="app.recent">Recent downloads</p>
+                    <div id="recent" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <p class="text-xs leading-relaxed text-gray-600" data-i18n="app.note">Everything runs on this PC. Videos are only shared if &ldquo;Add to community library&rdquo; is ticked.</p>
+            </section>
+        </div>
     </main>
 
     <!-- ============ LANDING VIEW (GitHub Pages & anywhere else) ============ -->
@@ -192,7 +319,7 @@
             <h1 class="mt-6 text-4xl font-bold leading-[1.08] tracking-tight sm:text-6xl" data-i18n-html="landing.title">Download YouTube videos<br class="hidden sm:block"> <span class="text-gradient">on your PC.</span></h1>
             <p class="mx-auto mt-5 max-w-xl text-base text-gray-400 sm:text-lg" data-i18n="landing.sub">A tiny downloader that runs on your own computer: paste a link, get the video. No accounts, no ads.</p>
             <div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <a href="https://github.com/HACKERX6661/yt-downloader/archive/refs/heads/main.zip"
+                <a href="downloads/DirectDownloaderSetup.exe" download
                    class="glow-btn inline-flex w-full items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-fuchsia-500 px-7 py-4 text-base font-semibold transition hover:brightness-110 active:scale-[.99] sm:w-auto">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.5 4.5v7H3v-6Zm0 13 7.5 1v-7H3v6Zm8.5 1.1 9 1.2v-7.3h-9v6.1Zm0-14.2v7.1h9V3.2l-9 1.2Z"/></svg>
                     <span data-i18n="landing.cta">Download for Windows</span>
@@ -202,6 +329,11 @@
                    class="glass-soft inline-flex w-full items-center justify-center gap-2 rounded-xl px-6 py-4 text-base font-medium text-gray-200 transition hover:bg-white/10 sm:w-auto" data-i18n="landing.source">
                     View source
                 </a>
+                <button id="install-btn" type="button" onclick="installApp()"
+                        class="glass-soft hidden w-full items-center justify-center gap-2 rounded-xl px-6 py-4 text-base font-medium text-emerald-200 transition hover:bg-white/10 sm:w-auto">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7v7"/><path d="m9 11.5 3 3 3-3"/></svg>
+                    <span data-i18n="dev.install">Install as app</span>
+                </button>
             </div>
             <p class="mt-4 text-xs text-gray-500" data-i18n="landing.meta">Windows 10 / 11 &middot; the installer sets everything up for you in about two minutes</p>
         </section>
@@ -210,9 +342,9 @@
         <section class="fade-up d1 mx-auto mt-14 max-w-md">
             <div class="glass relative rounded-3xl p-5 shadow-2xl shadow-black/60">
                 <div class="mb-4 flex items-center gap-1.5">
-                    <span class="h-2.5 w-2.5 rounded-full bg-red-400/70"></span>
-                    <span class="h-2.5 w-2.5 rounded-full bg-yellow-400/70"></span>
-                    <span class="h-2.5 w-2.5 rounded-full bg-emerald-400/70"></span>
+                    <span class="tl-dot h-2.5 w-2.5 rounded-full bg-red-400"></span>
+                    <span class="tl-dot h-2.5 w-2.5 rounded-full bg-yellow-400"></span>
+                    <span class="tl-dot h-2.5 w-2.5 rounded-full bg-emerald-400"></span>
                     <span class="ml-3 text-[11px] text-gray-500">127.0.0.1:5000</span>
                 </div>
                 <div class="rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-gray-400">https://www.youtube.com/watch?v=dQw4w9WgXcQ</div>
@@ -249,6 +381,74 @@
                     <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/20 text-sm font-bold text-emerald-300">4</div>
                     <h3 class="mt-4 font-semibold" data-i18n="how.4t">Open the app</h3>
                     <p class="mt-1.5 text-sm leading-relaxed text-gray-400" data-i18n="how.4d">Click the new Direct Downloader icon, paste a link, pick a quality and press Download. It runs on its own - no black window to keep open.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- other devices -->
+        <section id="devices" class="mt-24 scroll-mt-10">
+            <h2 class="text-center text-2xl font-bold tracking-tight sm:text-3xl" data-i18n="dev.title">Works on every device</h2>
+            <p class="mt-2 text-center text-sm text-gray-500" data-i18n="dev.sub">Phones, tablets and computers. Pick yours:</p>
+            <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div class="glass rounded-2xl p-5">
+                    <div class="flex items-center gap-3">
+                        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-500/15 text-sky-300">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.5 4.5v7H3v-6Zm0 13 7.5 1v-7H3v6Zm8.5 1.1 9 1.2v-7.3h-9v6.1Zm0-14.2v7.1h9V3.2l-9 1.2Z"/></svg>
+                        </span>
+                        <h3 class="font-semibold">Windows 10 / 11</h3>
+                    </div>
+                    <p class="mt-3 text-sm leading-relaxed text-gray-400" data-i18n-html="dev.win">Download the ZIP, double-click <span class="font-mono text-xs text-gray-300">install.bat</span> - it installs Python and ffmpeg if needed and puts an icon on your Desktop.</p>
+                    <div class="mt-4 flex flex-wrap gap-2 text-xs font-medium">
+                        <a href="downloads/DirectDownloaderSetup.exe" download class="rounded-lg bg-sky-500/15 px-3 py-1.5 text-sky-200 transition hover:bg-sky-500/25">Setup .exe (64-bit)</a>
+                        <a href="downloads/DirectDownloaderSetup-x86.exe" download class="rounded-lg bg-sky-500/15 px-3 py-1.5 text-sky-200 transition hover:bg-sky-500/25">Setup .exe (32-bit)</a>
+                        <a href="downloads/DirectDownloader-Portable-x64.zip" download class="rounded-lg bg-white/5 px-3 py-1.5 text-gray-300 transition hover:bg-white/10">Portable .zip (64-bit)</a>
+                        <a href="downloads/DirectDownloader-Portable-x86.zip" download class="rounded-lg bg-white/5 px-3 py-1.5 text-gray-300 transition hover:bg-white/10">Portable .zip (32-bit)</a>
+                    </div>
+                </div>
+                <div class="glass rounded-2xl p-5">
+                    <div class="flex items-center gap-3">
+                        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-500/15 text-indigo-300">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.9c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.9-3.5.9-.7 0-1.8-.9-3-.8-1.5 0-2.9.9-3.7 2.3-1.6 2.7-.4 6.8 1.1 9 .8 1.1 1.7 2.3 2.9 2.2 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.2.9-1.3 1.3-2.6 1.3-2.7 0 0-2.5-1-2.5-3.4ZM14.1 5.9c.6-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.1 1.8-1 2.9 1.1.1 2.2-.6 2.8-1.4Z"/></svg>
+                        </span>
+                        <h3 class="font-semibold">macOS</h3>
+                    </div>
+                    <p class="mt-3 text-sm leading-relaxed text-gray-400" data-i18n-html="dev.mac">Download the ZIP, double-click <span class="font-mono text-xs text-gray-300">install-mac.command</span> - it sets everything up and adds Direct Downloader to your Applications folder.</p>
+                </div>
+                <div class="glass rounded-2xl p-5">
+                    <div class="flex items-center gap-3">
+                        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-500/15 text-amber-300">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg>
+                        </span>
+                        <h3 class="font-semibold">Linux</h3>
+                    </div>
+                    <p class="mt-3 text-sm leading-relaxed text-gray-400" data-i18n-html="dev.linux">Download the ZIP, then run <span class="font-mono text-xs text-gray-300">bash install-linux.sh</span> in a terminal. It installs what is missing and adds a Direct Downloader entry to your app menu.</p>
+                </div>
+                <div class="glass rounded-2xl p-5">
+                    <div class="flex items-center gap-3">
+                        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M6 9h12v7a2 2 0 0 1-2 2h-1v3h-2v-3h-2v3H9v-3H8a2 2 0 0 1-2-2V9Zm-2.5 0A1.5 1.5 0 0 1 5 10.5v4a1.5 1.5 0 0 1-3 0v-4A1.5 1.5 0 0 1 3.5 9Zm17 0a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-3 0v-4A1.5 1.5 0 0 1 20.5 9ZM16.2 4.3l1-1.7a.3.3 0 0 0-.5-.3l-1 1.7A6.6 6.6 0 0 0 12 3c-1 0-1.9.2-2.7.5l-1-1.7a.3.3 0 0 0-.5.3l1 1.7A5.6 5.6 0 0 0 6 8h12a5.6 5.6 0 0 0-1.8-3.7ZM9.5 6.5a.7.7 0 1 1 0-1.4.7.7 0 0 1 0 1.4Zm5 0a.7.7 0 1 1 0-1.4.7.7 0 0 1 0 1.4Z"/></svg>
+                        </span>
+                        <h3 class="font-semibold">Android</h3>
+                    </div>
+                    <p class="mt-3 text-sm leading-relaxed text-gray-400" data-i18n-html="dev.android">Install <a class="text-gray-200 underline underline-offset-2" href="https://f-droid.org/packages/com.termux/" target="_blank" rel="noopener">Termux</a> (free, from F-Droid), open it and run <span class="font-mono text-xs text-gray-300">bash install-android.sh</span> in the extracted folder. Or simply download from the community library in your phone's browser - no install at all.</p>
+                </div>
+                <div class="glass rounded-2xl p-5">
+                    <div class="flex items-center gap-3">
+                        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-fuchsia-500/15 text-fuchsia-300">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
+                        </span>
+                        <h3 class="font-semibold">iPhone &amp; iPad</h3>
+                    </div>
+                    <p class="mt-3 text-sm leading-relaxed text-gray-400" data-i18n-html="dev.ios">Nothing to install: open this site, tap <em>Share</em> &rarr; <em>Add to Home Screen</em>, then download videos from the community library. (Apple does not allow downloader apps on iOS, so videos shared by others are the way to go on iPhone.)</p>
+                </div>
+                <div class="glass rounded-2xl p-5">
+                    <div class="flex items-center gap-3">
+                        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-500/15 text-rose-300">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="M12 7v4"/><path d="m10 9.5 2 2 2-2"/></svg>
+                        </span>
+                        <h3 class="font-semibold" data-i18n="dev.pwaT">Install this page as an app</h3>
+                    </div>
+                    <p class="mt-3 text-sm leading-relaxed text-gray-400" data-i18n-html="dev.pwad">On Android (Chrome) and computers (Chrome, Edge) this site can be installed as an app: press <em>Install</em> in the browser's address bar or menu - or the <em>Install as app</em> button at the top of this page when it appears. On iPhone use <em>Share &rarr; Add to Home Screen</em>.</p>
                 </div>
             </div>
         </section>
@@ -320,22 +520,38 @@
     </main>
 
     <!-- ============ COMMUNITY LIBRARY (shown in both views when the cloud is set up) ============ -->
-    <section id="library" class="mx-auto hidden max-w-5xl px-6 pb-24 pt-4">
-        <div class="mb-10 text-center">
-            <span class="glass-soft inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium text-fuchsia-200">
-                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 5 6.4 5c2 0 3.6 1.1 4.6 2.7h2C14 6.1 15.6 5 17.6 5 21 5 23.1 8.4 21.6 11.8 19.5 16.4 12 21 12 21Z"/></svg>
-                <span data-i18n="lib.badge">Community library</span>
-            </span>
-            <h2 class="mt-4 text-2xl font-bold tracking-tight sm:text-3xl" data-i18n-html="lib.title">Videos everyone <span class="text-gradient">shared</span></h2>
-            <p class="mt-2 text-sm text-gray-500" data-i18n="lib.sub">Videos people chose to share. Grab any of them with one click, or leave a like.</p>
+    <section id="library" class="mx-auto hidden w-full max-w-[1440px] px-4 pb-24 pt-6 sm:px-6">
+        <div class="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div>
+                <span class="glass-soft inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium text-fuchsia-200">
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 5 6.4 5c2 0 3.6 1.1 4.6 2.7h2C14 6.1 15.6 5 17.6 5 21 5 23.1 8.4 21.6 11.8 19.5 16.4 12 21 12 21Z"/></svg>
+                    <span data-i18n="lib.badge">Community library</span>
+                </span>
+                <h2 class="mt-3 text-2xl font-bold tracking-tight sm:text-3xl" data-i18n-html="lib.title">Videos everyone <span class="text-gradient">shared</span></h2>
+                <p class="mt-1 text-sm text-gray-500" data-i18n="lib.sub">Videos people chose to share. Grab any of them with one click, or leave a like.</p>
+            </div>
+            <div id="library-controls" class="hidden w-full flex-col gap-2 sm:flex-row md:w-auto md:min-w-[420px]">
+                <label class="glass-soft relative flex flex-1 items-center rounded-xl">
+                    <svg class="pointer-events-none absolute left-3 h-4 w-4 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+                    <input id="lib-search" type="search" autocomplete="off" spellcheck="false" data-i18n-ph="lib.search" data-i18n-aria="lib.search" aria-label="Search the library" placeholder="Search the library"
+                           class="w-full bg-transparent py-2.5 pl-9 pr-3 text-sm text-gray-100 outline-none placeholder-gray-500">
+                </label>
+                <label class="glass-soft relative flex items-center rounded-xl">
+                    <select id="lib-sort" data-i18n-aria="lib.sort" aria-label="Sort" class="cursor-pointer appearance-none bg-transparent py-2.5 pl-3 pr-9 text-sm text-gray-200 outline-none">
+                        <option value="new" data-i18n="lib.sortNew">Newest first</option>
+                        <option value="liked" data-i18n="lib.sortLiked">Most liked first</option>
+                    </select>
+                    <svg class="pointer-events-none absolute right-3 h-3.5 w-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </label>
+            </div>
         </div>
-        <div id="library-grid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+        <div id="library-grid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"></div>
         <div id="library-empty" class="glass hidden rounded-3xl p-10 text-center">
             <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white/5 text-gray-500">
                 <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9"/><path d="M3 15h18v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4Z"/><path d="M12 7v5"/><path d="m9.5 9.5 2.5 2.5 2.5-2.5"/></svg>
             </div>
-            <p class="mt-4 text-sm font-medium text-gray-300" data-i18n="lib.emptyTitle">Nothing shared yet</p>
-            <p class="mt-1 text-sm text-gray-500" data-i18n-html="lib.emptySub">Be the first: keep <span class="text-gray-300">&ldquo;Add to community library&rdquo;</span> ticked when you download a video and it shows up here.</p>
+            <p id="lib-empty-title" class="mt-4 text-sm font-medium text-gray-300">Nothing shared yet</p>
+            <p id="lib-empty-sub" class="mt-1 text-sm text-gray-500" data-i18n-html="lib.emptySub">Be the first: keep <span class="text-gray-300">&ldquo;Add to community library&rdquo;</span> ticked when you download a video and it shows up here.</p>
         </div>
     </section>
 
@@ -352,6 +568,65 @@
             </span>
             <p class="mt-6 text-3xl font-bold tracking-tight" data-i18n="drop.title">Drop it!</p>
             <p class="mt-2 text-gray-400" data-i18n="drop.sub">Release the YouTube link to start downloading.</p>
+        </div>
+    </div>
+
+    <!-- shown on iPhone/iPad when "Install as app" is tapped: Apple has no install prompt -->
+    <div id="ios-help" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
+        <div class="glass w-full max-w-sm rounded-3xl p-6">
+            <div class="flex items-start justify-between gap-4">
+                <h2 class="text-lg font-semibold" data-i18n="dev.pwaT">Install this page as an app</h2>
+                <button type="button" onclick="closeIosHelp()"
+                        class="glass-soft grid h-8 w-8 shrink-0 place-items-center rounded-full text-gray-300 transition hover:bg-white/10" aria-label="Close">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                </button>
+            </div>
+            <div class="mt-5 flex items-center justify-center gap-3 text-sky-300">
+                <svg class="h-9 w-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m8 6.5 4-4 4 4"/><path d="M7 11H5.5A1.5 1.5 0 0 0 4 12.5v6A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5H17"/></svg>
+                <svg class="h-5 w-5 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+                <span class="grid h-9 w-9 place-items-center rounded-xl border border-white/15 bg-white/5">
+                    <svg class="h-5 w-5 text-gray-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M12 18h.01"/></svg>
+                </span>
+            </div>
+            <p class="mt-4 text-sm leading-relaxed text-gray-300" data-i18n-html="dev.ios">Nothing to install: open this site, tap <em>Share</em> &rarr; <em>Add to Home Screen</em>, then download videos from the community library.</p>
+        </div>
+    </div>
+
+    <!-- watch page: plays a library video like a mini YouTube -->
+    <div id="watch" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 backdrop-blur-md sm:p-6" role="dialog" aria-modal="true" aria-labelledby="watch-title">
+        <div class="glass flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl shadow-2xl shadow-black/60">
+            <div class="flex items-start justify-between gap-4 px-5 pt-4">
+                <div class="min-w-0">
+                    <h2 id="watch-title" class="line-clamp-2 text-lg font-semibold leading-snug text-gray-50"></h2>
+                    <p id="watch-meta" class="mt-1 text-xs text-gray-400"></p>
+                </div>
+                <button type="button" onclick="closeWatch()" data-i18n-aria="watch.close" aria-label="Close"
+                        class="glass-soft grid h-9 w-9 shrink-0 place-items-center rounded-full text-gray-300 transition hover:bg-white/10">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                </button>
+            </div>
+            <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4">
+                <div class="relative aspect-video w-full overflow-hidden rounded-2xl bg-black">
+                    <video id="watch-video" class="h-full w-full" controls playsinline preload="metadata"></video>
+                </div>
+                <div class="mt-4 flex flex-wrap items-center gap-3">
+                    <span class="flex items-center gap-2 rounded-full bg-white/5 py-1.5 pl-1.5 pr-3 text-sm text-gray-200">
+                        <span id="watch-avatar" class="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-xs font-bold uppercase text-white"></span>
+                        <span id="watch-uploader" class="font-medium"></span>
+                    </span>
+                    <span id="watch-time" class="text-xs text-gray-500"></span>
+                    <span class="flex-1"></span>
+                    <button id="watch-like" type="button" data-like="" disabled aria-label="Like"
+                            class="like-btn inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium text-gray-200 transition hover:bg-white/10 disabled:cursor-default">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.2-4.4-9.2-8.8C1.2 8.3 3.2 5.2 6.4 5.2c2 0 3.7 1.1 4.6 2.7h2c.9-1.6 2.6-2.7 4.6-2.7 3.2 0 5.2 3.1 3.6 6.5-2 4.4-9.2 8.8-9.2 8.8Z"/></svg>
+                        <span id="watch-likes">0</span>
+                    </button>
+                    <a id="watch-download" href="#" class="glow-btn inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-fuchsia-500 px-4 py-2.5 text-sm font-semibold transition hover:brightness-110 active:scale-[.98]">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+                        <span data-i18n="lib.download">Download</span>
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -400,6 +675,107 @@
                 const parsed = new URL(value);
                 return parsed.protocol === "http:" || parsed.protocol === "https:";
             } catch (e) { return false; }
+        }
+
+        // "90", "1:30" or "1:02:03" -> seconds; null when empty; NaN when malformed.
+        function parseTime(value) {
+            const text = String(value == null ? "" : value).trim().replace(",", ".");
+            if (!text) return null;
+            const parts = text.split(":");
+            if (parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p.trim()) || p.trim() === "")) return NaN;
+            let total = 0;
+            for (const p of parts) total = total * 60 + parseFloat(p);
+            return total;
+        }
+
+        function fmtDuration(sec) {
+            sec = Math.max(0, Math.round(Number(sec) || 0));
+            const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+            const ss = String(s).padStart(2, "0");
+            return h ? (h + ":" + String(m).padStart(2, "0") + ":" + ss) : (m + ":" + ss);
+        }
+
+        function fmtCount(n) {
+            try { return Number(n).toLocaleString(I18N.current()); } catch (e) { return String(n); }
+        }
+
+        // ---------------- link preview (title, channel, thumbnail, duration, views) ----------------
+        const INFO_CACHE = {};
+        let previewTimer = 0, previewSeq = 0, previewUrl = "", lastPreviewInfo = null;
+
+        function hidePreview() {
+            clearTimeout(previewTimer);
+            previewSeq++;
+            previewUrl = "";
+            lastPreviewInfo = null;
+            $("preview").classList.add("hidden");
+        }
+
+        function renderPreview(info) {
+            lastPreviewInfo = info;
+            $("preview").classList.remove("hidden");
+            $("preview-loading").classList.add("hidden");
+            $("preview-body").classList.remove("hidden");
+            $("preview-title").textContent = info.title || "";
+            const parts = [];
+            if (info.channel) parts.push(info.channel);
+            if (info.views) parts.push(t("info.views", { n: fmtCount(info.views) }));
+            $("preview-meta").textContent = parts.join(" \u00b7 ");
+            const dur = $("preview-dur");
+            if (info.duration > 0) { dur.textContent = fmtDuration(info.duration); dur.classList.remove("hidden"); }
+            else dur.classList.add("hidden");
+            const live = $("preview-live");
+            live.classList.toggle("hidden", !info.live);
+            live.classList.toggle("flex", !!info.live);
+            const img = $("preview-thumb");
+            if (info.thumbnail) {
+                if (img.getAttribute("src") !== info.thumbnail) img.src = info.thumbnail;
+                img.classList.remove("hidden");
+            } else { img.removeAttribute("src"); img.classList.add("hidden"); }
+            const pl = $("preview-playlist");
+            if (info.playlist && info.playlist.count) {
+                pl.textContent = t("info.playlist", { title: info.playlist.title || "", n: fmtCount(info.playlist.count) });
+                pl.classList.remove("hidden");
+            } else pl.classList.add("hidden");
+        }
+
+        async function loadPreview(url, delay) {
+            clearTimeout(previewTimer);
+            if (!url || !isHttpUrl(url)) { hidePreview(); return; }
+            if (url === previewUrl && lastPreviewInfo) return; // already showing this link
+            const run = async () => {
+                previewUrl = url;
+                lastPreviewInfo = null;
+                const seq = ++previewSeq;
+                $("preview").classList.remove("hidden");
+                $("preview-loading").classList.remove("hidden");
+                $("preview-body").classList.add("hidden");
+                let info = INFO_CACHE[url];
+                if (!info) {
+                    try {
+                        const form = new FormData();
+                        form.append("url", url);
+                        const resp = await fetch(API_BASE + "/info", { method: "POST", body: form });
+                        if (!resp.ok) throw new Error("status " + resp.status);
+                        const data = await resp.json();
+                        if (data && data.ok) { info = data; INFO_CACHE[url] = info; }
+                    } catch (e) { info = null; }
+                }
+                if (seq !== previewSeq) return; // the link was changed while we were waiting
+                if (info && info.ok) renderPreview(info); else hidePreview();
+            };
+            if (delay) previewTimer = setTimeout(run, delay); else run();
+        }
+
+        // ---------------- open the Downloads folder (app on this PC only) ----------------
+        async function openDownloads() {
+            try {
+                const resp = await fetch(API_BASE + "/open-downloads", { method: "POST" });
+                if (!resp.ok) throw new Error("status " + resp.status);
+                showStatus("js.folderOpened", {}, false);
+            } catch (e) {
+                showStatus("js.folderFail", {}, true);
+            }
         }
 
         // ---------------- status line (re-rendered when the language changes) ----------------
@@ -453,6 +829,7 @@
                 btn.addEventListener("click", () => {
                     $("url").value = item.url;
                     if (item.quality && QUALITY_VALUES.indexOf(item.quality) !== -1) $("quality").value = item.quality;
+                    loadPreview(item.url, 0);
                     start();
                 });
                 box.appendChild(btn);
@@ -470,6 +847,7 @@
                 $("url").value = url;
                 $("url").focus();
                 showStatus(null);
+                loadPreview(url, 0);
             } catch (e) {
                 showStatus("js.pasteBlocked", {}, true);
             }
@@ -487,9 +865,25 @@
             if (!url) { showStatus("js.pasteFirst", {}, true); return; }
             if (!isHttpUrl(url)) { showStatus("js.badLink", {}, true); return; }
 
+            // Optional clip: only send start/end when the user switched it on.
+            let clipStart = null, clipEnd = null;
+            if ($("clip-toggle").checked) {
+                clipStart = parseTime($("clip-start").value);
+                clipEnd = parseTime($("clip-end").value);
+                if (Number.isNaN(clipStart) || Number.isNaN(clipEnd)) { showStatus("js.badTime", {}, true); return; }
+                if (clipStart === null && clipEnd !== null) clipStart = 0;
+                if (clipStart !== null || clipEnd !== null) {
+                    if (clipEnd !== null && clipEnd <= clipStart) { showStatus("js.badRange", {}, true); return; }
+                } else {
+                    clipStart = clipEnd = null; // both empty: a normal full download
+                }
+            }
+            const hasClip = clipStart !== null || clipEnd !== null;
+
             btn.disabled = true;
             const share = $("share").checked;
             const quality = $("quality").value;
+            if (!previewUrl || previewUrl !== url) loadPreview(url, 0);
             const started = Date.now();
             // The server downloads video + audio and merges them BEFORE it starts
             // sending the file (and, when sharing, uploads it to the library too),
@@ -504,6 +898,10 @@
                 form.append("url", url);
                 form.append("quality", quality);
                 if (share) form.append("share", "1");
+                if (hasClip) {
+                    form.append("start", String(clipStart || 0));
+                    if (clipEnd !== null) form.append("end", String(clipEnd));
+                }
                 const resp = await fetch(API_BASE + "/download", { method: "POST", body: form });
                 clearInterval(ticker);
 
@@ -563,7 +961,7 @@
                 $("msg").textContent = done;
                 $("msg").className = "mt-4 min-h-[1.25rem] break-words text-sm text-gray-400";
 
-                rememberDownload(url, filename.replace(/\.[a-z0-9]{2,5}$/i, ""), quality);
+                if (!hasClip) rememberDownload(url, filename.replace(/\.[a-z0-9]{2,5}$/i, ""), quality);
                 setProgress(100);
                 btn.disabled = false;
                 setTimeout(() => setProgress(null), 4000);
@@ -580,6 +978,35 @@
         }
 
         $("url").addEventListener("keydown", (e) => { if (e.key === "Enter") start(); });
+
+        // While typing/pasting a link, show its preview card after a short pause.
+        $("url").addEventListener("input", () => {
+            const value = $("url").value.trim();
+            if (value === previewUrl) return;
+            if (isHttpUrl(value)) loadPreview(value, 550);
+            else hidePreview();
+        });
+
+        // Clip fields appear when "Download only a part" is ticked.
+        $("clip-toggle").addEventListener("change", () => {
+            const on = $("clip-toggle").checked;
+            $("clip-fields").classList.toggle("hidden", !on);
+            if (on) $("clip-start").focus();
+        });
+
+        // Ctrl+V anywhere in the app pastes the copied link into the box.
+        document.addEventListener("paste", (e) => {
+            if (!APP_MODE) return;
+            const target = e.target;
+            if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+            const text = e.clipboardData ? e.clipboardData.getData("text") : "";
+            const url = extractUrl(text);
+            if (!url || !isHttpUrl(url)) return;
+            e.preventDefault();
+            $("url").value = url;
+            showStatus(null);
+            loadPreview(url, 0);
+        });
 
         // ---------------- drag & drop (app view) ----------------
         let dragDepth = 0;
@@ -633,6 +1060,7 @@
                 const url = extractUrl(droppedText(e.dataTransfer));
                 if (!url || !isHttpUrl(url)) { showStatus("js.dropNotLink", {}, true); return; }
                 $("url").value = url;
+                loadPreview(url, 0);
                 if (!$("btn").disabled) start();
             });
         }
@@ -645,6 +1073,8 @@
         let libraryBase = API_BASE;
         let libraryReady = false;
         let lastLibrary = null;
+        let libQuery = "";
+        let libSort = "new";
 
         function esc(value) {
             return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -704,10 +1134,28 @@
             '</article>';
         }
 
+        function visibleLibraryItems() {
+            const query = libQuery.trim().toLowerCase();
+            let items = (lastLibrary || []).slice();
+            if (query) items = items.filter((it) => String(it.title || "").toLowerCase().indexOf(query) !== -1);
+            const byNewest = (a, b) => String(b.created_at || "").localeCompare(String(a.created_at || ""));
+            if (libSort === "liked") {
+                items.sort((a, b) => (Number(b.likes) || 0) - (Number(a.likes) || 0) || byNewest(a, b));
+            } else {
+                items.sort(byNewest);
+            }
+            return items;
+        }
+
         function renderLibrary(items) {
-            lastLibrary = items;
-            $("library-grid").innerHTML = items.map(libraryCard).join("");
-            $("library-empty").classList.toggle("hidden", items.length > 0);
+            if (items) lastLibrary = items;
+            const shown = visibleLibraryItems();
+            const searching = libQuery.trim().length > 0;
+            $("library-grid").innerHTML = shown.map(libraryCard).join("");
+            $("library-controls").classList.toggle("hidden", !(lastLibrary && lastLibrary.length));
+            $("library-empty").classList.toggle("hidden", shown.length > 0);
+            $("lib-empty-title").textContent = t(searching ? "lib.noMatch" : "lib.emptyTitle");
+            $("lib-empty-sub").classList.toggle("hidden", searching);
         }
 
         async function fetchLibrary(base) {
@@ -757,6 +1205,9 @@
             }
         });
 
+        $("lib-search").addEventListener("input", (e) => { libQuery = e.target.value || ""; renderLibrary(); });
+        $("lib-sort").addEventListener("change", (e) => { libSort = e.target.value === "liked" ? "liked" : "new"; renderLibrary(); });
+
         // ---------------- re-render translated dynamic bits on language change ----------------
         document.addEventListener("langchange", () => {
             if (statusState) {
@@ -772,10 +1223,56 @@
                 }
             }
             renderRecent();
-            if (lastLibrary) renderLibrary(lastLibrary);
+            if (lastPreviewInfo) renderPreview(lastPreviewInfo);
+            if (lastLibrary) renderLibrary();
         });
 
         loadLibrary();
+
+        // ---------------- installable app (PWA) ----------------
+        // Only on https (GitHub Pages): the local app does not need the offline cache.
+        if (location.protocol === "https:" && "serviceWorker" in navigator) {
+            window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+        }
+        let installPrompt = null;
+        window.addEventListener("beforeinstallprompt", (e) => {
+            e.preventDefault();
+            installPrompt = e;
+            const btn = $("install-btn");
+            if (btn) { btn.classList.remove("hidden"); btn.classList.add("inline-flex"); }
+        });
+        window.addEventListener("appinstalled", () => {
+            installPrompt = null;
+            const btn = $("install-btn");
+            if (btn) { btn.classList.add("hidden"); btn.classList.remove("inline-flex"); }
+        });
+        // iPhone / iPad: Apple has no install prompt, so explain Share -> Add to Home Screen.
+        const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
+            || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        const IS_STANDALONE = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+        if (IS_IOS && !IS_STANDALONE) {
+            const btn = $("install-btn");
+            if (btn) { btn.classList.remove("hidden"); btn.classList.add("inline-flex"); }
+        }
+        function openIosHelp() {
+            const box = $("ios-help");
+            if (box) { box.classList.remove("hidden"); box.classList.add("flex"); }
+        }
+        function closeIosHelp() {
+            const box = $("ios-help");
+            if (box) { box.classList.add("hidden"); box.classList.remove("flex"); }
+        }
+        $("ios-help").addEventListener("click", (e) => { if (e.target === $("ios-help")) closeIosHelp(); });
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeIosHelp(); });
+
+        async function installApp() {
+            if (!installPrompt) { if (IS_IOS) openIosHelp(); return; }
+            installPrompt.prompt();
+            try { await installPrompt.userChoice; } catch (e) {}
+            installPrompt = null;
+            const btn = $("install-btn");
+            if (btn) { btn.classList.add("hidden"); btn.classList.remove("inline-flex"); }
+        }
     </script>
 </body>
 </html>

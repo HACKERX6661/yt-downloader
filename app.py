@@ -55,7 +55,11 @@ try:
     MAX_LIBRARY_UPLOAD_MB = int(os.environ.get("MAX_LIBRARY_UPLOAD_MB", "200"))
 except ValueError:
     MAX_LIBRARY_UPLOAD_MB = 200
-LIBRARY_FIELDS = "id,title,quality,size_bytes,likes,source,created_at"
+# "uploader" is optional in the database (see supabase_migration_uploader.sql): when
+# the column is missing the queries below fall back to LIBRARY_FIELDS_BASE.
+LIBRARY_FIELDS_BASE = "id,title,quality,size_bytes,likes,source,created_at"
+LIBRARY_FIELDS = LIBRARY_FIELDS_BASE + ",uploader"
+LIBRARY_FIELDS_FULL = LIBRARY_FIELDS_BASE + ",uploader,storage_path"
 LIBRARY_EXTS = (".mp4", ".webm", ".mkv", ".m4a", ".mp3", ".opus", ".mov")
 LIBRARY_MIME = {".mp4": "video/mp4", ".webm": "video/webm", ".mkv": "video/x-matroska",
                 ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".opus": "audio/ogg",
@@ -138,7 +142,19 @@ def _find_ffmpeg():
     return shutil.which("ffmpeg")
 
 
-def _ydl_options(workdir, ffmpeg, client=None, quality="best"):
+def _apply_net_options(opts, client=None):
+    """Cookie / proxy / client settings shared by download and info requests."""
+    if client:
+        opts["extractor_args"] = {"youtube": {"player_client": [client]}}
+    cookies = _cookies_path()
+    if cookies:
+        opts["cookiefile"] = cookies
+    if PROXY:
+        opts["proxy"] = PROXY
+    return opts
+
+
+def _ydl_options(workdir, ffmpeg, client=None, quality="best", clip=None):
     has_ffmpeg = bool(ffmpeg)
     opts = {
         "format": _format_selector(quality, has_ffmpeg),
@@ -154,14 +170,19 @@ def _ydl_options(workdir, ffmpeg, client=None, quality="best"):
     }
     if has_ffmpeg:
         opts["ffmpeg_location"] = ffmpeg
-    if client:
-        opts["extractor_args"] = {"youtube": {"player_client": [client]}}
-    cookies = _cookies_path()
-    if cookies:
-        opts["cookiefile"] = cookies
-    if PROXY:
-        opts["proxy"] = PROXY
-    return opts
+    if clip:
+        # "clip" is (start_seconds, end_seconds or None): only download that part.
+        start_s, end_s = clip
+
+        def _ranges(info_dict, ydl):
+            item = {"start_time": start_s}
+            if end_s is not None:
+                item["end_time"] = end_s
+            return [item]
+
+        opts["download_ranges"] = _ranges
+        opts["force_keyframes_at_cuts"] = True
+    return _apply_net_options(opts, client)
 
 
 def _error(message, status=400):
@@ -230,6 +251,23 @@ def _is_valid_url(value):
     return parsed.scheme in ("http", "https") and bool(parsed.netloc)
 
 
+def _parse_time(value):
+    """Turn "90", "1:30" or "1:02:03" into seconds. Returns None if empty, raises ValueError if malformed."""
+    text = str(value or "").strip().replace(",", ".")
+    if not text:
+        return None
+    parts = text.split(":")
+    if len(parts) > 3:
+        raise ValueError("bad time")
+    total = 0.0
+    for part in parts:
+        part = part.strip()
+        if not re.fullmatch(r"\d+(\.\d+)?", part):
+            raise ValueError("bad time")
+        total = total * 60 + float(part)
+    return total
+
+
 def _content_disposition(title, ext):
     """Attachment header that works for ASCII and non-ASCII titles alike."""
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "", title or "").strip(" .")[:120] or "video"
@@ -277,18 +315,33 @@ def _clean_text(value, limit, default=""):
 def _library_row(item_id):
     """Fetch one library row (without storage_path), or None."""
     try:
-        resp = requests.get(
-            SUPABASE_URL + "/rest/v1/library_items",
-            params={"id": "eq." + item_id, "select": LIBRARY_FIELDS, "limit": 1},
-            headers=_sb_headers(), timeout=15,
-        )
-        rows = resp.json() if resp.ok else []
-    except (requests.RequestException, ValueError):
+        rows = _sb_get_rows({"id": "eq." + item_id, "limit": 1})
+    except requests.RequestException:
         return None
     return rows[0] if rows else None
 
 
-def _library_store(data, title, quality, source, ext):
+def _sb_get_rows(params):
+    """GET rows from library_items; retries without "uploader" on old databases."""
+    for fields in (LIBRARY_FIELDS, LIBRARY_FIELDS_BASE):
+        resp = requests.get(
+            SUPABASE_URL + "/rest/v1/library_items",
+            params=dict(params, select=fields),
+            headers=_sb_headers(), timeout=15,
+        )
+        if resp.status_code == 400 and fields == LIBRARY_FIELDS:
+            continue  # most likely the uploader column does not exist yet
+        if not resp.ok:
+            return []
+        try:
+            rows = resp.json()
+        except ValueError:
+            return []
+        return rows if isinstance(rows, list) else []
+    return []
+
+
+def _library_store(data, title, quality, source, ext, uploader="Anonymous"):
     """Save one video: dedupe by hash, upload to storage, insert the row.
 
     Returns (status, item) where status is "added" or "duplicate".
@@ -298,15 +351,11 @@ def _library_store(data, title, quality, source, ext):
 
     # Same bytes already in the library? Then just point at the existing item.
     try:
-        resp = requests.get(
-            SUPABASE_URL + "/rest/v1/library_items",
-            params={"file_hash": "eq." + file_hash, "select": LIBRARY_FIELDS, "limit": 1},
-            headers=_sb_headers(), timeout=15,
-        )
+        existing = _sb_get_rows({"file_hash": "eq." + file_hash, "limit": 1})
     except requests.RequestException as exc:
         raise RuntimeError("Library database unreachable: %s" % exc)
-    if resp.ok and resp.json():
-        return "duplicate", resp.json()[0]
+    if existing:
+        return "duplicate", existing[0]
 
     storage_path = file_hash[:24] + ext
     mime = LIBRARY_MIME.get(ext, "application/octet-stream")
@@ -322,30 +371,35 @@ def _library_store(data, title, quality, source, ext):
         raise RuntimeError("Storage upload failed (HTTP %s): %s" % (up.status_code, up.text[:200]))
 
     row = {"title": title, "quality": quality, "size_bytes": len(data),
-           "file_hash": file_hash, "storage_path": storage_path, "source": source}
-    try:
-        ins = requests.post(
-            SUPABASE_URL + "/rest/v1/library_items",
-            params={"select": LIBRARY_FIELDS},
-            headers=_sb_headers({"Content-Type": "application/json", "Prefer": "return=representation"}),
-            json=row, timeout=15,
-        )
-    except requests.RequestException as exc:
-        ins = None
-    if ins is not None and ins.ok and ins.json():
-        return "added", ins.json()[0]
+           "file_hash": file_hash, "storage_path": storage_path, "source": source,
+           "uploader": _clean_text(uploader, 40, "Anonymous")}
+    ins = None
+    for attempt in range(2):
+        try:
+            ins = requests.post(
+                SUPABASE_URL + "/rest/v1/library_items",
+                params={"select": LIBRARY_FIELDS},
+                headers=_sb_headers({"Content-Type": "application/json", "Prefer": "return=representation"}),
+                json=row, timeout=15,
+            )
+        except requests.RequestException:
+            ins = None
+            break
+        if ins.ok and ins.json():
+            return "added", ins.json()[0]
+        # Old database without the uploader column: save without the name.
+        if attempt == 0 and ins.status_code == 400 and "uploader" in row:
+            row.pop("uploader", None)
+            continue
+        break
 
     # Two uploads of the same video raced each other: the other one won.
     if ins is not None and ins.status_code == 409:
         try:
-            again = requests.get(
-                SUPABASE_URL + "/rest/v1/library_items",
-                params={"file_hash": "eq." + file_hash, "select": LIBRARY_FIELDS, "limit": 1},
-                headers=_sb_headers(), timeout=15,
-            )
-            if again.ok and again.json():
-                return "duplicate", again.json()[0]
-        except (requests.RequestException, ValueError):
+            again = _sb_get_rows({"file_hash": "eq." + file_hash, "limit": 1})
+            if again:
+                return "duplicate", again[0]
+        except requests.RequestException:
             pass
     # Row could not be saved: remove the orphaned file again (best effort).
     try:
@@ -360,7 +414,7 @@ def _library_store(data, title, quality, source, ext):
     raise RuntimeError("Database insert failed: %s" % detail)
 
 
-def _share_to_library(path, title, quality, ext):
+def _share_to_library(path, title, quality, ext, uploader="Anonymous"):
     """Best-effort: add a finished download to the community library.
 
     Returns "added", "duplicate", "failed" or "off". Never raises, so a
@@ -380,7 +434,7 @@ def _share_to_library(path, title, quality, ext):
         try:
             with open(path, "rb") as fh:
                 data = fh.read()
-            status, _item = _library_store(data, _clean_text(title, 200, "Untitled"), quality, "app", ext)
+            status, _item = _library_store(data, _clean_text(title, 200, "Untitled"), quality, "app", ext, uploader)
             return status
         except Exception:
             return "failed"
@@ -392,7 +446,7 @@ def _share_to_library(path, title, quality, ext):
         with open(path, "rb") as fh:
             resp = requests.post(
                 LIBRARY_API,
-                data={"title": title, "quality": quality, "source": "app"},
+                data={"title": title, "quality": quality, "source": "app", "uploader": uploader},
                 files={"file": (filename + ext, fh)},
                 timeout=(10, 240),
             )
@@ -449,6 +503,31 @@ def favicon():
     return send_from_directory(BASE_DIR, "icon.ico", mimetype="image/x-icon")
 
 
+# Files that turn the page into an installable app (PWA). GitHub Pages serves
+# them directly; these routes make the installed desktop app serve them too.
+@app.get("/manifest.webmanifest")
+def pwa_manifest():
+    resp = send_from_directory(BASE_DIR, "manifest.webmanifest", mimetype="application/manifest+json")
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@app.get("/sw.js")
+def pwa_sw():
+    resp = send_from_directory(BASE_DIR, "sw.js", mimetype="application/javascript")
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@app.get("/icon.png")
+@app.get("/icon-192.png")
+@app.get("/icon-512.png")
+@app.get("/icon-maskable-512.png")
+@app.get("/apple-touch-icon.png")
+def pwa_icon():
+    return send_from_directory(BASE_DIR, os.path.basename(request.path), mimetype="image/png")
+
+
 @app.get("/health")
 def health():
     return jsonify(
@@ -458,10 +537,171 @@ def health():
             "ffmpeg": bool(_find_ffmpeg()),
             "client_fallbacks": True,
             "library": _supabase_configured(),
-            "endpoints": {"download": "POST /download (form field: url)",
+            "endpoints": {"download": "POST /download (form fields: url, quality, share, start, end)",
+                          "info": "POST /info (form field: url)",
                           "library": "GET /library"},
         }
     )
+
+
+# ---------------------------------------------------------------------------
+# Link preview (used by the page to show title, channel, thumbnail, ...)
+# ---------------------------------------------------------------------------
+INFO_CACHE = {}
+INFO_TTL = 600
+INFO_MAX = 96
+
+
+def _preview_opts(client=None, flat=False, playlist=False):
+    opts = {
+        "quiet": True,
+        "no_warnings": True,
+        "skip_download": True,
+        "socket_timeout": 15,
+        "retries": 1,
+        "nocheckcertificate": True,
+        "noplaylist": not playlist,
+    }
+    if flat:
+        opts["extract_flat"] = "in_playlist"
+        opts["playlistend"] = 100
+    return _apply_net_options(opts, client)
+
+
+def _pick_thumbnail(entry):
+    vid = entry.get("id")
+    # i.ytimg.com thumbnails always exist and work from any web page.
+    if entry.get("extractor_key") == "Youtube" and vid:
+        return "https://i.ytimg.com/vi/%s/hqdefault.jpg" % urllib.parse.quote(str(vid))
+    thumb = entry.get("thumbnail") or ""
+    if not thumb:
+        thumbs = [t for t in (entry.get("thumbnails") or []) if isinstance(t, dict) and t.get("url")]
+        thumb = thumbs[-1]["url"] if thumbs else ""
+    return thumb if thumb.startswith("https://") else ""
+
+
+def _summarize_info(raw, url, playlist):
+    """Reduce yt-dlp's info dict to the few fields the preview card shows."""
+    first = raw
+    if playlist and raw.get("entries") is not None:
+        entries = [e for e in (raw.get("entries") or []) if e]
+        playlist = {"title": _clean_text(raw.get("title"), 120, "Playlist"),
+                    "count": int(raw.get("playlist_count") or len(entries) or 0)}
+        if not entries and not raw.get("formats"):
+            return None
+        if entries:
+            first = entries[0]
+            # Playlist entries are "flat" (title and link only): fetch the first video properly.
+            if not first.get("formats"):
+                link = first.get("url") or first.get("webpage_url") or first.get("id")
+                try:
+                    with yt_dlp.YoutubeDL(_preview_opts()) as ydl:
+                        full = ydl.extract_info(link, download=False) or {}
+                    if full.get("entries") is not None:
+                        full = next((e for e in full["entries"] if e), first)
+                    if full.get("formats") or full.get("title"):
+                        first = full
+                except Exception:
+                    pass  # preview of the first video is best effort
+    elif playlist:
+        playlist = None  # not actually a playlist (single video)
+    try:
+        duration = int(float(first.get("duration") or 0))
+    except (TypeError, ValueError):
+        duration = 0
+    try:
+        views = int(first.get("view_count") or 0)
+    except (TypeError, ValueError):
+        views = 0
+    title = _clean_text(first.get("title"), 160)
+    if not title:
+        return None
+    return {
+        "ok": True,
+        "id": first.get("id") or "",
+        "title": title,
+        "channel": _clean_text(first.get("channel") or first.get("uploader") or first.get("channel_name"), 80),
+        "duration": duration,
+        "views": views,
+        "thumbnail": _pick_thumbnail(first),
+        "live": bool(first.get("is_live")),
+        "playlist": playlist if isinstance(playlist, dict) else None,
+        "url": url,
+    }
+
+
+@app.post("/info")
+def info_endpoint():
+    url = (request.form.get("url") or "").strip()
+    if not url:
+        return _error("Missing 'url' field.")
+    if not _is_valid_url(url):
+        return _error("Please provide a valid http(s) link.")
+
+    now = time.time()
+    cached = INFO_CACHE.get(url)
+    if cached and now - cached[0] < INFO_TTL:
+        return jsonify(cached[1])
+
+    parsed = urllib.parse.urlparse(url)
+    query = urllib.parse.parse_qs(parsed.query)
+    is_single = bool(query.get("v")) or "/shorts/" in parsed.path or parsed.netloc.lower().endswith("youtu.be")
+    looks_playlist = bool(query.get("list")) and not is_single
+    data, last_exc = None, None
+    for client in (None,) + BOT_CHECK_CLIENTS[:4]:
+        try:
+            with yt_dlp.YoutubeDL(_preview_opts(client, flat=True, playlist=looks_playlist)) as ydl:
+                raw = ydl.extract_info(url, download=False) or {}
+            data = _summarize_info(raw, url, looks_playlist)
+            if data is not None:
+                break
+            last_exc = None
+            break
+        except yt_dlp.utils.DownloadError as exc:
+            last_exc = exc
+            if not _may_need_other_client(exc):
+                break  # definite answer (private, removed, unsupported, ...)
+        except Exception as exc:
+            last_exc = exc
+            break
+    if data is None:
+        if last_exc is not None:
+            return _error(_friendly_error(last_exc), 502)
+        return _error("Nothing playable was found behind that link.", 404)
+
+    if len(INFO_CACHE) >= INFO_MAX:
+        oldest = min(INFO_CACHE, key=lambda k: INFO_CACHE[k][0])
+        INFO_CACHE.pop(oldest, None)
+    INFO_CACHE[url] = (now, data)
+    return jsonify(data)
+
+
+@app.post("/open-downloads")
+def open_downloads():
+    # Opens the Downloads folder on the computer running this server. Only
+    # allowed for requests from this PC itself, so a hosted server never does it.
+    if request.remote_addr not in ("127.0.0.1", "::1"):
+        return _error("Only works in the app on your own PC.", 403)
+    # Windows / macOS / Linux keep it in ~/Downloads; Android browsers save to /sdcard/Download.
+    candidates = [os.path.join(os.path.expanduser("~"), "Downloads"), "/sdcard/Download"]
+    folder = next((f for f in candidates if os.path.isdir(f)), None)
+    if not folder:
+        return _error("No Downloads folder was found.", 404)
+    try:
+        if sys.platform.startswith("win"):
+            os.startfile(folder)  # noqa: S606 - opening a fixed folder
+        elif sys.platform == "darwin":
+            import subprocess
+            subprocess.Popen(["open", folder])
+        elif shutil.which("termux-open"):  # Android (Termux)
+            import subprocess
+            subprocess.Popen(["termux-open", folder])
+        else:
+            import subprocess
+            subprocess.Popen(["xdg-open", folder])
+    except Exception as exc:
+        return _error("Could not open the folder: %s" % exc, 500)
+    return jsonify({"ok": True, "folder": folder})
 
 
 @app.post("/download")
@@ -476,7 +716,24 @@ def download():
     if quality not in QUALITIES:
         quality = "best"
 
+    # Optional clip: "start" and "end" are seconds, "mm:ss" or "h:mm:ss".
     ffmpeg = _find_ffmpeg()
+    clip = None
+    try:
+        clip_start = _parse_time(request.form.get("start"))
+        clip_end = _parse_time(request.form.get("end"))
+    except ValueError:
+        return _error("Could not understand the clip time. Use seconds or mm:ss, like 1:30.")
+    if clip_start is not None or clip_end is not None:
+        clip_start = clip_start or 0.0
+        if clip_end is not None and clip_end <= clip_start:
+            return _error("The end of the clip has to be after its start.")
+        if clip_end is not None and clip_end - clip_start > 6 * 3600:
+            return _error("Clips can be at most 6 hours long.")
+        if not ffmpeg:
+            return _error("Cutting a clip needs ffmpeg, which was not found on this server.")
+        clip = (clip_start, clip_end)
+
     info, result, workdir, used_client, first_error = {}, None, None, None, None
 
     # yt-dlp downloads the stream(s) to a per-request temp dir and, when ffmpeg is
@@ -487,7 +744,7 @@ def download():
         for attempt in range(2 if client is None else 1):
             workdir = tempfile.mkdtemp(prefix="ytdl_")
             try:
-                with yt_dlp.YoutubeDL(_ydl_options(workdir, ffmpeg, client, quality)) as ydl:
+                with yt_dlp.YoutubeDL(_ydl_options(workdir, ffmpeg, client, quality, clip)) as ydl:
                     info = ydl.extract_info(url, download=True) or {}
                 result = _pick_result_file(workdir)
                 if result:
@@ -515,11 +772,17 @@ def download():
     if not result:
         if workdir:
             shutil.rmtree(workdir, ignore_errors=True)
-        return _error(_friendly_error(first_error) if first_error else "The server finished without producing a file.", 502)
+        if first_error:
+            return _error(_friendly_error(first_error), 502)
+        if clip:
+            return _error("Nothing was left after cutting the clip. Check that the start time is inside the video and the end is after the start.", 400)
+        return _error("The server finished without producing a file.", 502)
 
     if info.get("_type") == "playlist" and info.get("entries"):
         info = next((entry for entry in info["entries"] if entry), info)
     title = (info.get("title") or os.path.splitext(os.path.basename(result))[0]).strip()
+    if clip:
+        title = (title + " (clip)").strip()
     ext = os.path.splitext(result)[1] or ".mp4"
     mime = {".mp4": "video/mp4", ".webm": "video/webm", ".mkv": "video/x-matroska",
             ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".opus": "audio/ogg"}.get(ext.lower(), "application/octet-stream")
@@ -530,7 +793,8 @@ def download():
     # video to the shared library before streaming it to them. Best effort -
     # the download itself never depends on this working.
     share = (request.form.get("share") or "").strip().lower() in ("1", "true", "yes", "on")
-    library_status = _share_to_library(result, title, quality, ext) if share else "off"
+    uploader = _clean_text(request.form.get("uploader"), 40, "Anonymous")
+    library_status = _share_to_library(result, title, quality, ext, uploader) if share else "off"
 
     def generate():
         # Stream from disk, then always delete the temp directory, even if the
@@ -576,6 +840,13 @@ def library_list():
             params={"select": LIBRARY_FIELDS, "order": "created_at.desc", "limit": limit},
             headers=_sb_headers(), timeout=15,
         )
+        if resp.status_code == 400:
+            # Old database without the uploader column.
+            resp = requests.get(
+                SUPABASE_URL + "/rest/v1/library_items",
+                params={"select": LIBRARY_FIELDS_BASE, "order": "created_at.desc", "limit": limit},
+                headers=_sb_headers(), timeout=15,
+            )
         resp.raise_for_status()
         items = resp.json()
     except (requests.RequestException, ValueError):
@@ -604,9 +875,11 @@ def library_upload():
     if quality not in QUALITIES:
         quality = "best"
     source = _clean_text(request.form.get("source"), 20, "app").lower()
+    # Name shown as "uploaded by" in the library; people can leave it empty.
+    uploader = _clean_text(request.form.get("uploader"), 40, "Anonymous")
     ext = _library_ext(file.filename, (file.mimetype or "").split(";")[0].strip())
     try:
-        status, item = _library_store(data, title, quality, source, ext)
+        status, item = _library_store(data, title, quality, source, ext, uploader)
     except RuntimeError as exc:
         return _error(str(exc), 502)
     return jsonify({"status": status, "item": item}), (201 if status == "added" else 200)
@@ -648,9 +921,15 @@ def library_download(item_id):
     try:
         resp = requests.get(
             SUPABASE_URL + "/rest/v1/library_items",
-            params={"id": "eq." + item_id, "select": LIBRARY_FIELDS + ",storage_path", "limit": 1},
+            params={"id": "eq." + item_id, "select": LIBRARY_FIELDS_FULL, "limit": 1},
             headers=_sb_headers(), timeout=15,
         )
+        if resp.status_code == 400:
+            resp = requests.get(
+                SUPABASE_URL + "/rest/v1/library_items",
+                params={"id": "eq." + item_id, "select": LIBRARY_FIELDS_BASE + ",storage_path", "limit": 1},
+                headers=_sb_headers(), timeout=15,
+            )
         rows = resp.json() if resp.ok else []
     except (requests.RequestException, ValueError):
         return _error("The library is temporarily unavailable.", 503)
@@ -694,10 +973,79 @@ def library_download(item_id):
 # ---------------------------------------------------------------------------
 # Starting the app
 # ---------------------------------------------------------------------------
+def _find_app_browsers():
+    """Chromium-based browsers that can show a page in its own app window (no tabs, no address bar)."""
+    found = []
+    if sys.platform.startswith("win"):
+        bases = [os.environ.get(k) for k in ("PROGRAMFILES(X86)", "PROGRAMFILES", "PROGRAMW6432", "LOCALAPPDATA")]
+        rels = (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe",
+                r"Chromium\Application\chrome.exe", r"BraveSoftware\Brave-Browser\Application\brave.exe")
+        for base in bases:
+            if not base:
+                continue
+            for rel in rels:
+                path = os.path.join(base, rel)
+                if os.path.isfile(path) and path not in found:
+                    found.append(path)
+    elif sys.platform == "darwin":
+        rels = ("Google Chrome.app/Contents/MacOS/Google Chrome", "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+                "Chromium.app/Contents/MacOS/Chromium", "Brave Browser.app/Contents/MacOS/Brave Browser")
+        for base in ("/Applications", os.path.expanduser("~/Applications")):
+            for rel in rels:
+                path = os.path.join(base, rel)
+                if os.path.isfile(path) and path not in found:
+                    found.append(path)
+    else:
+        for name in ("google-chrome", "chromium", "chromium-browser", "microsoft-edge", "brave-browser"):
+            path = shutil.which(name)
+            if path and path not in found:
+                found.append(path)
+    return found
+
+
+def _window_profile_dir():
+    """Private browser profile for the app window (keeps the app's own likes, name and recent list)."""
+    if sys.platform.startswith("win"):
+        base = os.path.join(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir(), "DirectDownloader")
+    elif sys.platform == "darwin":
+        base = os.path.expanduser("~/Library/Application Support/DirectDownloader")
+    else:
+        base = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "direct-downloader")
+    return os.path.join(base, "window-profile")
+
+
+def _open_app_window(url):
+    """Open the page as a real desktop window (no tabs, no address bar). True when it worked."""
+    if os.environ.get("DIRECT_DOWNLOADER_BROWSER_TAB") == "1":
+        return False
+    import subprocess
+    for browser in _find_app_browsers():
+        try:
+            profile = _window_profile_dir()
+            os.makedirs(profile, exist_ok=True)
+            subprocess.Popen(
+                [browser, "--app=" + url, "--window-size=1340,900", "--user-data-dir=" + profile,
+                 "--no-first-run", "--no-default-browser-check"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+        except Exception:
+            continue
+    return False
+
+
 def _open_browser(port):
+    url = "http://127.0.0.1:%d/" % port
     try:
+        # On Android (Termux) hand the link to the phone's own browser.
+        if shutil.which("termux-open-url"):
+            import subprocess
+            subprocess.Popen(["termux-open-url", url])
+            return
+        # On a PC: open a real app window first; fall back to the normal browser tab.
+        if _open_app_window(url):
+            return
         import webbrowser
-        webbrowser.open("http://127.0.0.1:%d/" % port)
+        webbrowser.open(url)
     except Exception:
         pass
 
@@ -747,7 +1095,9 @@ def _ensure_std_streams():
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
+    # macOS uses port 5000 for AirPlay Receiver by default, so pick 5057 there.
+    default_port = 5057 if sys.platform == "darwin" else 5000
+    port = int(os.environ.get("PORT", default_port))
     args = sys.argv[1:]
     open_mode = "--open" in args  # desktop shortcut mode: open the page, no console
 
