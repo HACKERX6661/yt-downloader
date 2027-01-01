@@ -1,45 +1,154 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Direct Downloader</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Wir nutzen ytdl-core-browser oder ähnliche, 
-         aber da YouTube CORS blockiert, nutzen wir einen 
-         "Blob"-Ansatz -->
 </head>
-<body class="bg-black text-white flex items-center justify-center h-screen">
-    <div class="bg-neutral-900 p-8 rounded-xl shadow-lg w-96 text-center">
+<body class="bg-black text-white flex items-center justify-center min-h-screen p-4">
+    <div class="bg-neutral-900 p-8 rounded-xl shadow-lg w-full max-w-md text-center">
         <h1 class="text-xl font-bold mb-4">Direct Downloader</h1>
-        <input id="url" type="text" placeholder="YouTube URL..." class="w-full p-2 rounded bg-neutral-800 mb-4 text-white">
-        <button id="btn" onclick="start()" class="w-full bg-blue-600 py-2 rounded font-bold">Download</button>
-        <p id="msg" class="mt-4 text-sm text-gray-400"></p>
+        <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=..."
+               class="w-full p-2 rounded bg-neutral-800 mb-4 text-white" autocomplete="off">
+        <button id="btn" onclick="start()" class="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 py-2 rounded font-bold">
+            Download
+        </button>
+        <div id="bar" class="w-full h-2 bg-neutral-800 rounded overflow-hidden mt-4 hidden">
+            <div id="fill" class="h-full bg-blue-600 w-0 transition-all"></div>
+        </div>
+        <p id="msg" class="mt-4 text-sm text-gray-400 break-words"></p>
     </div>
 
     <script>
-        async function start() {
-            const url = document.getElementById('url').value;
-            const msg = document.getElementById('msg');
-            const btn = document.getElementById('btn');
+        // 1) Paste the URL of your deployed backend (the Render service from render.yaml).
+        //    Example: "https://my-yt-downloader.onrender.com"
+        //    You can also test without editing this file: index.html?api=http://127.0.0.1:5000
+        const DEFAULT_API = "";
 
-            if (!url) return;
+        // 2) GitHub Pages only serves this static page. The actual downloading is done by
+        //    the Flask backend, because YouTube blocks direct browser requests (CORS) and
+        //    only accepts media requests from the server's IP.
+        const API_BASE = (new URLSearchParams(location.search).get("api") || DEFAULT_API)
+            .trim().replace(/\/+$/, "");
+
+        const $ = (id) => document.getElementById(id);
+
+        function mb(bytes) {
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + " KB";
+            return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+        }
+
+        function filenameFrom(header) {
+            if (!header) return "video.mp4";
+            const star = /filename\*=UTF-8''([^;]+)/i.exec(header);
+            if (star) { try { return decodeURIComponent(star[1]); } catch (e) {} }
+            const plain = /filename="([^"]+)"/i.exec(header);
+            return plain ? plain[1] : "video.mp4";
+        }
+
+        function setStatus(text, isError) {
+            const msg = $("msg");
+            msg.textContent = text || "";
+            msg.className = "mt-4 text-sm break-words " + (isError ? "text-red-400" : "text-gray-400");
+        }
+
+        function setProgress(pct) {
+            $("bar").classList.toggle("hidden", pct === null);
+            if (pct !== null) $("fill").style.width = Math.max(0, Math.min(100, pct)) + "%";
+        }
+
+        async function start() {
+            const url = $("url").value.trim();
+            const btn = $("btn");
+
+            setStatus("");
+            setProgress(null);
+            if (!url) { setStatus("Please paste a video link first.", true); return; }
+            try {
+                const parsed = new URL(url);
+                if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error();
+            } catch (e) {
+                setStatus("That does not look like a valid http(s) link.", true);
+                return;
+            }
+            if (!API_BASE) {
+                setStatus("Backend URL is not set yet. Paste your deployed backend URL into DEFAULT_API in index.html (see README).", true);
+                return;
+            }
 
             btn.disabled = true;
-            msg.innerText = "Versuche direkten Zugriff...";
+            const started = Date.now();
+            // The server downloads video + audio and merges them BEFORE it starts
+            // sending the file, so show how long that is taking.
+            const ticker = setInterval(function () {
+                setStatus("Working on the server... " + Math.round((Date.now() - started) / 1000) + "s (fetching and merging the video)");
+            }, 1000);
+            setStatus("Working on the server... (fetching and merging the video)");
 
-            // HINWEIS: Wegen CORS-Sicherheit von YouTube 
-            // wird jeder direkte Request ohne Backend vom Browser geblockt.
-            // Die einzige saubere Lösung OHNE Redirect ist ein eigener Proxy.
-            
             try {
-                // Wir simulieren den Download-Link direkt via Blob
-                // Dies umgeht keine YT-Sicherheit, sondern erstellt einen 
-                // lokalen Link zum Testen.
-                msg.innerText = "Sicherheitsschutz aktiv. Proxy erforderlich.";
+                const form = new FormData();
+                form.append("url", url);
+                const resp = await fetch(API_BASE + "/download", { method: "POST", body: form });
+                clearInterval(ticker);
+
+                if (!resp.ok) {
+                    let detail = "";
+                    try {
+                        const type = resp.headers.get("content-type") || "";
+                        if (type.includes("application/json")) detail = (await resp.json()).error;
+                        else detail = (await resp.text()).slice(0, 200);
+                    } catch (e) {}
+                    throw new Error(detail || "Server answered with status " + resp.status + ".");
+                }
+
+                const filename = filenameFrom(resp.headers.get("Content-Disposition"));
+                const total = Number(resp.headers.get("Content-Length")) || 0;
+                const readers = resp.body.getReader();
+                const chunks = [];
+                let received = 0;
+
+                setProgress(total ? 0 : null);
+                for (;;) {
+                    const { done, value } = await readers.read();
+                    if (done) break;
+                    chunks.push(value);
+                    received += value.length;
+                    if (total) {
+                        const pct = (received / total) * 100;
+                        setProgress(pct);
+                        setStatus("Downloading... " + pct.toFixed(0) + "% (" + mb(received) + " / " + mb(total) + ")");
+                    } else {
+                        setStatus("Downloading... " + mb(received));
+                    }
+                }
+
+                const blob = new Blob(chunks, { type: resp.headers.get("Content-Type") || "video/mp4" });
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(blob);
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(link.href), 60 * 1000);
+
+                setProgress(100);
+                setStatus("Saved: " + filename + " (" + mb(blob.size) + ")");
             } catch (err) {
-                msg.innerText = "Fehler: " + err.message;
+                clearInterval(ticker);
+                setProgress(null);
+                const text = err && err.message ? err.message : String(err);
+                if (text === "Failed to fetch" || err instanceof TypeError) {
+                    setStatus("Could not reach the backend at " + API_BASE + ". Is it running and is the URL correct?", true);
+                } else {
+                    setStatus(text, true);
+                }
+            } finally {
+                btn.disabled = false;
             }
-            btn.disabled = false;
         }
+
+        $("url").addEventListener("keydown", (e) => { if (e.key === "Enter") start(); });
     </script>
 </body>
 </html>

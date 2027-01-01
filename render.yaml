@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: my-yt-downloader
+    runtime: python
+    plan: free
+    # yt-dlp needs ffmpeg to merge YouTube's separate video and audio streams.
+    # Render's Python image has no ffmpeg, so grab a static build during deploy.
+    buildCommand: "pip install -r requirements.txt && curl -sL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz | tar -xJ && cp ffmpeg-*-static/ffmpeg ./ffmpeg && chmod +x ./ffmpeg"
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --timeout 300 --workers 2
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
