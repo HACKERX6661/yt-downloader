@@ -9,15 +9,15 @@ Paste a video link, get the file. Two parts:
 
 GitHub Pages cannot download videos by itself: YouTube rejects direct browser requests (CORS) and only serves media to the server's IP. On top of that, YouTube now only offers separate video-only and audio-only streams, so the backend downloads both, merges them into one MP4 with ffmpeg, and streams that file to the browser (deleting its temp copy afterwards).
 
-## Easiest way on your own PC (Windows)
+## For visitors (Windows 10/11)
 
-Double-click **`start.bat`**. The first run installs everything (about a minute); after that it starts in a few seconds. It opens the downloader at:
+On the site, click **Download for Windows** (it downloads this repo as a ZIP), extract the ZIP, and double-click **`start.bat`**. That's everything:
 
-```
-http://127.0.0.1:5000/
-```
+- `start.bat` installs Python and ffmpeg automatically via the built-in `winget` if they are missing, then sets up a private `.venv` folder on first run (about a minute; later starts take seconds).
+- It opens the downloader at `http://127.0.0.1:5000/`, served by the local backend itself, so the browser never blocks the request.
+- Keep the black window open while downloading and close it when you are done.
 
-Keep the black window open while downloading and close it when you are done. The local server serves both the page and the downloading, so the browser never blocks the request. This works because YouTube only blocks hosting-provider IPs like Render's - home internet is fine.
+This works for everyone because YouTube only blocks hosting-provider IPs like Render's - home internet is fine.
 
 ## Run the backend locally (manual)
 
@@ -62,7 +62,7 @@ Cookies are credentials: keep them in the host's secret settings, never in this 
 
 ## Notes
 
-- Best quality is "best H.264 video + AAC audio", usually 720p-1080p MP4. Playlists are ignored; only the first video is downloaded.
+- The page lets you pick a quality: Best available, or a max height (1080p / 720p / 480p / 360p - it never goes above the chosen height, so a 480p-only video downloads as 480p when you ask for 720p), or Audio only as M4A. Video is "H.264 + AAC" MP4. Playlists are ignored; only the first video is downloaded.
 - A transient YouTube 403/429 is retried once automatically. If a server IP is rate-limited persistently, the cookies/proxy variables above are the fix.
 - The server downloads the whole merged file into a temp folder before sending it, and the browser then buffers it in memory before saving. That is fine for typical clips; very large or very long videos may hit the host's disk/memory or the 300 s gunicorn timeout.
 - Downloading videos may violate a site's terms of service. Use it for content you have the right to download.

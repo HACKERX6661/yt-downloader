@@ -24,16 +24,30 @@ FFMPEG_BIN = os.environ.get("FFMPEG_BIN", "").strip()
 # Comma separated list of allowed origins. "*" allows any site (fine for a public tool).
 ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "*").strip() or "*"
 
-# YouTube only serves separate video-only and audio-only streams (DASH), so with
-# ffmpeg available we grab the best of each and merge them into one MP4.
-# Without ffmpeg we have to fall back to a single file that already has audio.
-MERGED_FORMAT = (
-    "bestvideo[ext=mp4][vcodec^=avc1]+bestaudio[ext=m4a]/"
-    "bestvideo[ext=mp4]+bestaudio[ext=m4a]/"
-    "bestvideo[vcodec!=none]+bestaudio[acodec!=none]/"
-    "best[ext=mp4][vcodec!=none][acodec!=none]/best[acodec!=none]"
-)
-SINGLE_FORMAT = "best[ext=mp4][vcodec!=none][acodec!=none]/best[acodec!=none]/best"
+# Quality choices offered by the page. "best" = highest available; the numbers
+# are a maximum height ("720" never picks anything taller than 720p).
+QUALITIES = ("best", "1080", "720", "480", "360", "audio")
+
+
+def _format_selector(quality, has_ffmpeg):
+    """yt-dlp format string for the requested quality.
+
+    YouTube only serves separate video-only and audio-only streams (DASH), so
+    with ffmpeg available we grab the best of each and merge them into one MP4
+    (preferring H.264 + AAC for compatibility). Without ffmpeg we have to fall
+    back to a single file that already has audio.
+    """
+    if quality == "audio":
+        return "bestaudio[ext=m4a]/bestaudio"
+    cap = "" if quality == "best" else "[height<=%s]" % quality
+    if has_ffmpeg:
+        return (
+            "bestvideo[ext=mp4][vcodec^=avc1]" + cap + "+bestaudio[ext=m4a]/"
+            "bestvideo[ext=mp4]" + cap + "+bestaudio[ext=m4a]/"
+            "bestvideo[vcodec!=none]" + cap + "+bestaudio[acodec!=none]/"
+            "best[ext=mp4][vcodec!=none][acodec!=none]" + cap + "/best[acodec!=none]" + cap
+        )
+    return "best[ext=mp4][vcodec!=none][acodec!=none]" + cap + "/best[acodec!=none]" + cap + "/best" + cap
 
 # YouTube decides whether to demand a "confirm you're not a bot" login check based
 # on the IP and on which app/client the request claims to come from. The default
@@ -78,10 +92,10 @@ def _find_ffmpeg():
     return shutil.which("ffmpeg")
 
 
-def _ydl_options(workdir, ffmpeg, client=None):
+def _ydl_options(workdir, ffmpeg, client=None, quality="best"):
     has_ffmpeg = bool(ffmpeg)
     opts = {
-        "format": MERGED_FORMAT if has_ffmpeg else SINGLE_FORMAT,
+        "format": _format_selector(quality, has_ffmpeg),
         "merge_output_format": "mp4",
         "outtmpl": os.path.join(workdir, "%(id)s.%(ext)s"),
         "noplaylist": True,
@@ -229,6 +243,10 @@ def download():
     if not _is_valid_url(url):
         return _error("Please provide a valid http(s) link.")
 
+    quality = (request.form.get("quality") or "best").strip().lower()
+    if quality not in QUALITIES:
+        quality = "best"
+
     ffmpeg = _find_ffmpeg()
     info, result, workdir, used_client, first_error = {}, None, None, None, None
 
@@ -240,7 +258,7 @@ def download():
         for attempt in range(2 if client is None else 1):
             workdir = tempfile.mkdtemp(prefix="ytdl_")
             try:
-                with yt_dlp.YoutubeDL(_ydl_options(workdir, ffmpeg, client)) as ydl:
+                with yt_dlp.YoutubeDL(_ydl_options(workdir, ffmpeg, client, quality)) as ydl:
                     info = ydl.extract_info(url, download=True) or {}
                 result = _pick_result_file(workdir)
                 if result:
@@ -298,6 +316,7 @@ def download():
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Accel-Buffering"] = "no"
     response.headers["X-Player-Client"] = used_client or "default"  # for diagnostics
+    response.headers["X-Quality"] = quality
     return response
 
 

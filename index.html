@@ -1,38 +1,246 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Direct Downloader</title>
+    <title>Direct Downloader - YouTube downloader for Windows</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: #06060a; }
+        .grid-bg {
+            background-image: linear-gradient(to right, rgba(255,255,255,.045) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(255,255,255,.045) 1px, transparent 1px);
+            background-size: 56px 56px;
+            mask-image: radial-gradient(ellipse 70% 55% at 50% 0%, black 30%, transparent 75%);
+            -webkit-mask-image: radial-gradient(ellipse 70% 55% at 50% 0%, black 30%, transparent 75%);
+        }
+        .text-gradient { background: linear-gradient(90deg, #818cf8, #e879f9 55%, #38bdf8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .glow-btn { box-shadow: 0 0 0 1px rgba(255,255,255,.12) inset, 0 10px 40px -8px rgba(99,102,241,.65); }
+        .glow-btn:hover { box-shadow: 0 0 0 1px rgba(255,255,255,.2) inset, 0 14px 50px -8px rgba(129,140,248,.85); }
+        .glass { background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(10px); }
+        .fade-up { animation: fadeUp .7s cubic-bezier(.2,.7,.2,1) both; }
+        .d1 { animation-delay: .08s } .d2 { animation-delay: .16s } .d3 { animation-delay: .26s }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+        details > summary { list-style: none; cursor: pointer; }
+        details > summary::-webkit-details-marker { display: none; }
+        details[open] .chev { transform: rotate(180deg); }
+        .chev { transition: transform .2s; }
+        @media (prefers-reduced-motion: reduce) { .fade-up { animation: none; } }
+    </style>
 </head>
-<body class="bg-black text-white flex items-center justify-center min-h-screen p-4">
-    <div class="bg-neutral-900 p-8 rounded-xl shadow-lg w-full max-w-md text-center">
-        <h1 class="text-xl font-bold mb-4">Direct Downloader</h1>
-        <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=..."
-               class="w-full p-2 rounded bg-neutral-800 mb-4 text-white" autocomplete="off">
-        <button id="btn" onclick="start()" class="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 py-2 rounded font-bold">
-            Download
-        </button>
-        <div id="bar" class="w-full h-2 bg-neutral-800 rounded overflow-hidden mt-4 hidden">
-            <div id="fill" class="h-full bg-blue-600 w-0 transition-all"></div>
-        </div>
-        <p id="msg" class="mt-4 text-sm text-gray-400 break-words"></p>
+<body class="min-h-screen text-white antialiased selection:bg-indigo-500/40">
+
+    <!-- decorative background -->
+    <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div class="absolute inset-0 grid-bg"></div>
+        <div class="absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-indigo-600/25 blur-[130px]"></div>
+        <div class="absolute top-40 -left-40 h-[380px] w-[380px] rounded-full bg-fuchsia-600/15 blur-[120px]"></div>
+        <div class="absolute top-60 -right-40 h-[380px] w-[380px] rounded-full bg-sky-500/15 blur-[120px]"></div>
     </div>
 
-    <script>
-        // 1) Paste the URL of your deployed backend (the Render service from render.yaml).
-        //    Example: "https://my-yt-downloader.onrender.com"
-        //    You can also test without editing this file: index.html?api=http://127.0.0.1:5000
-        const DEFAULT_API = "https://my-yt-downloader-a0tv.onrender.com";
+    <header class="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+        <a href="#" class="flex items-center gap-3">
+            <span class="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 shadow-lg shadow-indigo-500/30">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+            </span>
+            <span class="font-semibold tracking-tight">Direct Downloader</span>
+        </a>
+        <nav class="flex items-center gap-2 text-sm">
+            <a href="#how" class="hidden rounded-lg px-3 py-2 text-gray-300 transition hover:bg-white/5 hover:text-white sm:block">How it works</a>
+            <a href="https://github.com/HACKERX6661/yt-downloader" target="_blank" rel="noopener"
+               class="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 font-medium text-gray-200 transition hover:bg-white/10">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.75 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.05.78 2.13v3.16c0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+                GitHub
+            </a>
+        </nav>
+    </header>
 
-        // 2) Opened from your own PC (http://127.0.0.1:5000/, started by start.bat) the page
-        //    talks to that same local server. Opened from GitHub Pages it talks to DEFAULT_API,
-        //    because YouTube only accepts media requests from a server's IP, not the browser's.
-        //    ?api=... overrides both.
+    <!-- ============ APP VIEW (only when this page is opened from the local server) ============ -->
+    <main id="app" class="mx-auto hidden max-w-xl px-6 pb-24 pt-6">
+        <div class="fade-up text-center">
+            <span class="inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-300">
+                <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400"></span> Running on this PC
+            </span>
+            <h1 class="mt-5 text-4xl font-bold tracking-tight sm:text-5xl">Grab a <span class="text-gradient">video</span>.</h1>
+            <p class="mt-3 text-gray-400">Paste a YouTube link, press download. The file is saved straight to your Downloads folder.</p>
+        </div>
+        <div class="fade-up d1 glass mt-10 rounded-2xl p-6 shadow-2xl shadow-black/50">
+            <label for="url" class="mb-2 block text-left text-xs font-semibold uppercase tracking-wider text-gray-400">Video link</label>
+            <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off" spellcheck="false"
+                   class="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-white placeholder-gray-600 outline-none transition focus:border-indigo-400/60 focus:ring-4 focus:ring-indigo-500/15">
+            <div class="mt-4 flex items-center justify-between gap-4">
+                <label for="quality" class="text-xs font-semibold uppercase tracking-wider text-gray-400">Quality</label>
+                <div class="relative w-48">
+                    <select id="quality" aria-label="Video quality"
+                            class="w-full cursor-pointer appearance-none rounded-lg border border-white/10 bg-black/40 py-2 pl-3 pr-9 text-sm text-gray-200 outline-none transition focus:border-indigo-400/60 focus:ring-4 focus:ring-indigo-500/15">
+                        <option value="best" selected>Best available</option>
+                        <option value="1080">1080p (Full HD)</option>
+                        <option value="720">720p (HD)</option>
+                        <option value="480">480p</option>
+                        <option value="360">360p</option>
+                        <option value="audio">Audio only (M4A)</option>
+                    </select>
+                    <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </div>
+            </div>
+            <button id="btn" onclick="start()"
+                    class="glow-btn mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-fuchsia-500 py-3.5 font-semibold transition hover:brightness-110 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+                Download
+            </button>
+            <div id="bar" class="mt-5 hidden h-2 w-full overflow-hidden rounded-full bg-white/10">
+                <div id="fill" class="h-full w-0 rounded-full bg-gradient-to-r from-indigo-400 to-fuchsia-400 transition-all duration-200"></div>
+            </div>
+            <p id="msg" class="mt-4 min-h-[1.25rem] break-words text-sm text-gray-400"></p>
+        </div>
+        <p class="fade-up d2 mt-8 text-center text-xs text-gray-600">Keep the black window open while downloading. Close it when you are done.</p>
+    </main>
+
+    <!-- ============ LANDING VIEW (GitHub Pages & anywhere else) ============ -->
+    <main id="landing" class="mx-auto max-w-6xl px-6 pb-24">
+
+        <section class="fade-up mx-auto max-w-3xl pt-10 text-center sm:pt-16">
+            <span class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-gray-300">
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Free &amp; open source &middot; no account needed
+            </span>
+            <h1 class="mt-6 text-4xl font-bold leading-[1.08] tracking-tight sm:text-6xl">
+                Download YouTube videos<br class="hidden sm:block"> <span class="text-gradient">on your PC.</span>
+            </h1>
+            <p class="mx-auto mt-5 max-w-xl text-base text-gray-400 sm:text-lg">
+                A tiny downloader that runs on your own computer: paste a link, get the video. No accounts, no ads, nothing uploaded anywhere.
+            </p>
+            <div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                <a href="https://github.com/HACKERX6661/yt-downloader/archive/refs/heads/main.zip"
+                   class="glow-btn inline-flex w-full items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-fuchsia-500 px-7 py-4 text-base font-semibold transition hover:brightness-110 active:scale-[.99] sm:w-auto">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.5 4.5v7H3v-6Zm0 13 7.5 1v-7H3v6Zm8.5 1.1 9 1.2v-7.3h-9v6.1Zm0-14.2v7.1h9V3.2l-9 1.2Z"/></svg>
+                    Download for Windows
+                    <svg class="h-4 w-4 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+                </a>
+                <a href="https://github.com/HACKERX6661/yt-downloader" target="_blank" rel="noopener"
+                   class="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-6 py-4 text-base font-medium text-gray-200 transition hover:bg-white/10 sm:w-auto">
+                    View source
+                </a>
+            </div>
+            <p class="mt-4 text-xs text-gray-500">Windows 10 / 11 &middot; first start sets everything up in about a minute</p>
+        </section>
+
+        <!-- mock preview -->
+        <section class="fade-up d1 mx-auto mt-14 max-w-md">
+            <div class="glass rounded-2xl p-5 shadow-2xl shadow-black/60">
+                <div class="mb-4 flex items-center gap-1.5">
+                    <span class="h-2.5 w-2.5 rounded-full bg-red-400/70"></span>
+                    <span class="h-2.5 w-2.5 rounded-full bg-yellow-400/70"></span>
+                    <span class="h-2.5 w-2.5 rounded-full bg-emerald-400/70"></span>
+                    <span class="ml-3 text-[11px] text-gray-500">127.0.0.1:5000</span>
+                </div>
+                <div class="rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-gray-400">https://www.youtube.com/watch?v=dQw4w9WgXcQ</div>
+                <div class="mt-3 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-fuchsia-500 py-2.5 text-sm font-semibold">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+                    Download
+                </div>
+                <div class="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/10"><div class="h-full w-2/3 rounded-full bg-gradient-to-r from-indigo-400 to-fuchsia-400"></div></div>
+                <p class="mt-2 text-xs text-gray-500">Downloading... 67% (18.2 MB / 27.4 MB)</p>
+            </div>
+        </section>
+
+        <!-- how it works -->
+        <section id="how" class="mt-24 scroll-mt-10">
+            <h2 class="text-center text-2xl font-bold tracking-tight sm:text-3xl">Three clicks and you're done</h2>
+            <p class="mt-2 text-center text-sm text-gray-500">No installers, no accounts. The setup happens by itself the first time.</p>
+            <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div class="glass rounded-2xl p-5">
+                    <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500/20 text-sm font-bold text-indigo-300">1</div>
+                    <h3 class="mt-4 font-semibold">Download the ZIP</h3>
+                    <p class="mt-1.5 text-sm leading-relaxed text-gray-400">Hit the button above. Your browser saves <span class="rounded bg-white/10 px-1.5 py-0.5 text-xs">yt-downloader-main.zip</span>.</p>
+                </div>
+                <div class="glass rounded-2xl p-5">
+                    <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-fuchsia-500/20 text-sm font-bold text-fuchsia-300">2</div>
+                    <h3 class="mt-4 font-semibold">Extract it</h3>
+                    <p class="mt-1.5 text-sm leading-relaxed text-gray-400">Right-click the ZIP &rarr; <em>Extract All</em> &rarr; Extract. Any folder works.</p>
+                </div>
+                <div class="glass rounded-2xl p-5">
+                    <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/20 text-sm font-bold text-sky-300">3</div>
+                    <h3 class="mt-4 font-semibold">Double-click <span class="font-mono text-sm">start.bat</span></h3>
+                    <p class="mt-1.5 text-sm leading-relaxed text-gray-400">A black window opens. If Windows asks, choose <em>More info &rarr; Run anyway</em>.</p>
+                </div>
+                <div class="glass rounded-2xl p-5">
+                    <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/20 text-sm font-bold text-emerald-300">4</div>
+                    <h3 class="mt-4 font-semibold">Paste a link</h3>
+                    <p class="mt-1.5 text-sm leading-relaxed text-gray-400">The downloader opens in your browser. Paste a YouTube link and press Download.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- features -->
+        <section class="mt-24 grid gap-4 md:grid-cols-3">
+            <div class="glass rounded-2xl p-6">
+                <svg class="h-6 w-6 text-indigo-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+                <h3 class="mt-4 font-semibold">Private by design</h3>
+                <p class="mt-1.5 text-sm leading-relaxed text-gray-400">Everything runs on your computer. No account, no tracking, no server that sees your links.</p>
+            </div>
+            <div class="glass rounded-2xl p-6">
+                <svg class="h-6 w-6 text-fuchsia-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="m10 8 5 3-5 3V8Z"/></svg>
+                <h3 class="mt-4 font-semibold">Real MP4 files</h3>
+                <p class="mt-1.5 text-sm leading-relaxed text-gray-400">Best picture and sound are fetched separately and merged into one normal MP4, up to 1080p.</p>
+            </div>
+            <div class="glass rounded-2xl p-6">
+                <svg class="h-6 w-6 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6"/><path d="m16 6 6 6-6 6"/></svg>
+                <h3 class="mt-4 font-semibold">Open source</h3>
+                <p class="mt-1.5 text-sm leading-relaxed text-gray-400">The whole project is a few small files on GitHub. Read it, learn from it, change it.</p>
+            </div>
+        </section>
+
+        <!-- faq -->
+        <section class="mx-auto mt-24 max-w-2xl">
+            <h2 class="text-center text-2xl font-bold tracking-tight sm:text-3xl">Questions</h2>
+            <div class="mt-8 space-y-3">
+                <details class="glass group rounded-xl px-5 py-4">
+                    <summary class="flex items-center justify-between gap-4 font-medium">Why do I have to download something? Can't the website download?
+                        <svg class="chev h-4 w-4 shrink-0 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </summary>
+                    <p class="mt-3 text-sm leading-relaxed text-gray-400">YouTube blocks downloads that come from websites' servers, and a browser page is not allowed to save YouTube videos directly. Running the downloader on your own computer works because the request comes from your normal internet connection.</p>
+                </details>
+                <details class="glass group rounded-xl px-5 py-4">
+                    <summary class="flex items-center justify-between gap-4 font-medium">Windows showed a security warning. Is it safe?
+                        <svg class="chev h-4 w-4 shrink-0 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </summary>
+                    <p class="mt-3 text-sm leading-relaxed text-gray-400">Files downloaded from the internet always trigger that warning, even harmless ones. Click <em>More info</em> and then <em>Run anyway</em>. The entire source code is public on GitHub, so you (or anyone who knows code) can check exactly what it does before running it.</p>
+                </details>
+                <details class="glass group rounded-xl px-5 py-4">
+                    <summary class="flex items-center justify-between gap-4 font-medium">Do I need to install Python or anything else?
+                        <svg class="chev h-4 w-4 shrink-0 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </summary>
+                    <p class="mt-3 text-sm leading-relaxed text-gray-400">No. <span class="font-mono text-xs">start.bat</span> checks for Python and ffmpeg and installs whatever is missing (it uses the built-in <em>winget</em> installer), then sets up the downloader. The first start takes about a minute; after that it opens in seconds.</p>
+                </details>
+                <details class="glass group rounded-xl px-5 py-4">
+                    <summary class="flex items-center justify-between gap-4 font-medium">Does it work on Mac or Linux?
+                        <svg class="chev h-4 w-4 shrink-0 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </summary>
+                    <p class="mt-3 text-sm leading-relaxed text-gray-400">Yes, just not with <span class="font-mono text-xs">start.bat</span>. Install Python and ffmpeg, run <span class="font-mono text-xs">pip install -r requirements.txt</span>, then <span class="font-mono text-xs">python app.py</span> and open <span class="font-mono text-xs">http://127.0.0.1:5000/</span>. Details are in the README on GitHub.</p>
+                </details>
+            </div>
+        </section>
+    </main>
+
+    <footer class="border-t border-white/5 py-8 text-center text-xs text-gray-600">
+        Direct Downloader &middot; for videos you have the right to save &middot;
+        <a href="https://github.com/HACKERX6661/yt-downloader" target="_blank" rel="noopener" class="text-gray-400 underline-offset-4 hover:underline">source on GitHub</a>
+    </footer>
+
+    <script>
+        // Where is this page opened from?
+        //  - http://127.0.0.1:5000/ (started by start.bat): show the downloader itself.
+        //  - GitHub Pages (or anywhere else): show the landing page with the Windows download.
+        //  - ?api=<backend url> forces the downloader view against that backend.
+        const DEFAULT_API = "https://my-yt-downloader-a0tv.onrender.com";
+        const params = new URLSearchParams(location.search);
         const IS_LOCAL = location.hostname === "127.0.0.1" || location.hostname === "localhost";
-        const API_BASE = (new URLSearchParams(location.search).get("api") || (IS_LOCAL ? location.origin : DEFAULT_API))
+        const APP_MODE = IS_LOCAL || params.has("api");
+        const API_BASE = (params.get("api") || (IS_LOCAL ? location.origin : DEFAULT_API))
             .trim().replace(/\/+$/, "");
+
+        document.getElementById("app").classList.toggle("hidden", !APP_MODE);
+        document.getElementById("landing").classList.toggle("hidden", APP_MODE);
 
         const $ = (id) => document.getElementById(id);
 
@@ -52,7 +260,7 @@
         function setStatus(text, isError) {
             const msg = $("msg");
             msg.textContent = text || "";
-            msg.className = "mt-4 text-sm break-words " + (isError ? "text-red-400" : "text-gray-400");
+            msg.className = "mt-4 min-h-[1.25rem] break-words text-sm " + (isError ? "text-red-400" : "text-gray-400");
         }
 
         function setProgress(pct) {
@@ -74,10 +282,6 @@
                 setStatus("That does not look like a valid http(s) link.", true);
                 return;
             }
-            if (!API_BASE) {
-                setStatus("Backend URL is not set yet. Paste your deployed backend URL into DEFAULT_API in index.html (see README).", true);
-                return;
-            }
 
             btn.disabled = true;
             const started = Date.now();
@@ -91,6 +295,7 @@
             try {
                 const form = new FormData();
                 form.append("url", url);
+                form.append("quality", $("quality").value);
                 const resp = await fetch(API_BASE + "/download", { method: "POST", body: form });
                 clearInterval(ticker);
 
@@ -136,16 +341,18 @@
 
                 setProgress(100);
                 setStatus("Saved: " + filename + " (" + mb(blob.size) + ")");
+                btn.disabled = false;
+                setTimeout(() => setProgress(null), 4000);
+                clearInterval(ticker);
             } catch (err) {
                 clearInterval(ticker);
                 setProgress(null);
                 const text = err && err.message ? err.message : String(err);
                 if (text === "Failed to fetch" || err instanceof TypeError) {
-                    setStatus("Could not reach the backend at " + API_BASE + ". Is it running and is the URL correct?", true);
+                    setStatus("Could not reach the downloader at " + API_BASE + ". Is the black window still open?", true);
                 } else {
                     setStatus(text, true);
                 }
-            } finally {
                 btn.disabled = false;
             }
         }
