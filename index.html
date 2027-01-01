@@ -151,6 +151,20 @@
             </button>
         </div>
 
+        <div id="update-bar" class="glass fade-up mt-5 hidden flex-col gap-3 rounded-2xl border-emerald-400/20 px-4 py-3 shadow-xl shadow-black/30 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div class="min-w-0">
+                <p class="flex items-center gap-2 text-sm font-medium text-emerald-200">
+                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-15.5-6.3L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15.5 6.3L21 16"/><path d="M21 21v-5h-5"/></svg>
+                    <span id="update-text"></span>
+                </p>
+                <p id="update-notes" class="mt-1 hidden text-xs leading-relaxed text-gray-400"></p>
+            </div>
+            <button id="update-btn" type="button" onclick="installUpdate()"
+                    class="glow-btn shrink-0 rounded-xl bg-gradient-to-r from-indigo-500 to-fuchsia-500 px-4 py-2 text-sm font-semibold transition hover:brightness-110 active:scale-[.98] disabled:opacity-60">
+                <span data-i18n="upd.now">Update now</span>
+            </button>
+        </div>
+
         <div class="mt-6 grid items-start gap-5 lg:grid-cols-12">
             <!-- LEFT: download form -->
             <section id="dropzone" class="glass fade-up d1 rounded-3xl p-5 shadow-2xl shadow-black/40 sm:p-6 lg:col-span-5 xl:col-span-4">
@@ -225,16 +239,19 @@
                         <p class="mt-2 text-xs leading-relaxed text-gray-500" data-i18n="app.clipHint">Example: 0:30 to 1:15. Leave End empty to download to the end of the video.</p>
                     </div>
                 </div>
-                <label class="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-white/[.03] px-4 py-3 transition hover:bg-white/[.06]">
-                    <input id="share" type="checkbox" checked class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-indigo-500">
-                    <span class="text-sm text-gray-200"><span data-i18n="app.share">Add to community library</span>
-                        <span class="mt-0.5 block text-xs leading-relaxed text-gray-500" data-i18n="app.shareHint">Shares this video so other people can download it too. Untick to keep it just for yourself.</span>
-                    </span>
-                </label>
-                <div id="share-name-wrap" class="mt-3 flex items-center gap-3">
-                    <label for="share-name" class="shrink-0 text-xs font-semibold uppercase tracking-wider text-gray-400" data-i18n="app.nameLabel">Your name</label>
-                    <input id="share-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" data-i18n-ph="app.namePh" placeholder="Anonymous"
-                           class="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-gray-100 outline-none transition focus:border-indigo-400/60 focus:ring-4 focus:ring-indigo-500/15 placeholder-gray-600">
+                <div class="mt-4 rounded-xl border border-white/10 bg-white/[.03] px-4 py-3">
+                    <p class="flex items-start gap-3 text-sm text-gray-200">
+                        <svg class="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                        <span><span data-i18n="app.share">Add to community library</span>
+                            <span class="mt-0.5 block text-xs leading-relaxed text-gray-500" data-i18n="app.shareHint">Every download goes to the community library, so anyone can watch it on the website.</span>
+                        </span>
+                    </p>
+                    <div id="share-name-wrap" class="mt-3 flex items-center gap-3">
+                        <label for="share-name" class="shrink-0 text-xs font-semibold uppercase tracking-wider text-gray-400" data-i18n="app.nameLabel">Your name</label>
+                        <input id="share-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" data-i18n-ph="app.namePh" placeholder="Anonymous"
+                               class="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-gray-100 outline-none transition focus:border-indigo-400/60 focus:ring-4 focus:ring-indigo-500/15 placeholder-gray-600">
+                    </div>
+                    <p class="mt-2 text-xs leading-relaxed text-gray-500" data-i18n="app.nameHint">Optional. Pick any name you like - or leave it empty to stay anonymous.</p>
                 </div>
                 <button id="btn" onclick="start()"
                         class="glow-btn mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-fuchsia-500 py-3.5 font-semibold transition hover:brightness-110 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50">
@@ -336,6 +353,13 @@
                 </button>
             </div>
             <p class="mt-4 text-xs text-gray-500" data-i18n="landing.meta">Windows 10 / 11 &middot; the installer sets everything up for you in about two minutes</p>
+            <div class="mt-8 flex flex-wrap items-center justify-center gap-2 text-xs font-medium">
+                <a href="downloads/DirectDownloaderSetup.exe" download class="glass-soft rounded-lg px-3 py-2 text-sky-200 transition hover:bg-white/10">Setup .exe &middot; 64-bit</a>
+                <a href="downloads/DirectDownloaderSetup-x86.exe" download class="glass-soft rounded-lg px-3 py-2 text-sky-200 transition hover:bg-white/10">Setup .exe &middot; 32-bit</a>
+                <a href="downloads/DirectDownloader-Portable-x64.zip" download class="glass-soft rounded-lg px-3 py-2 text-gray-200 transition hover:bg-white/10">Portable .zip &middot; 64-bit</a>
+                <a href="downloads/DirectDownloader-Portable-x86.zip" download class="glass-soft rounded-lg px-3 py-2 text-gray-200 transition hover:bg-white/10">Portable .zip &middot; 32-bit</a>
+                <a href="#devices" class="glass-soft rounded-lg px-3 py-2 text-emerald-200 transition hover:bg-white/10">macOS &middot; Linux &middot; Android &middot; iPhone &darr;</a>
+            </div>
         </section>
 
         <!-- mock preview -->
@@ -413,6 +437,9 @@
                         <h3 class="font-semibold">macOS</h3>
                     </div>
                     <p class="mt-3 text-sm leading-relaxed text-gray-400" data-i18n-html="dev.mac">Download the ZIP, double-click <span class="font-mono text-xs text-gray-300">install-mac.command</span> - it sets everything up and adds Direct Downloader to your Applications folder.</p>
+                    <div class="mt-4 flex flex-wrap gap-2 text-xs font-medium">
+                        <a href="downloads/DirectDownloader-macOS.zip" download class="rounded-lg bg-indigo-500/15 px-3 py-1.5 text-indigo-200 transition hover:bg-indigo-500/25">Download for macOS (.zip)</a>
+                    </div>
                 </div>
                 <div class="glass rounded-2xl p-5">
                     <div class="flex items-center gap-3">
@@ -421,7 +448,10 @@
                         </span>
                         <h3 class="font-semibold">Linux</h3>
                     </div>
-                    <p class="mt-3 text-sm leading-relaxed text-gray-400" data-i18n-html="dev.linux">Download the ZIP, then run <span class="font-mono text-xs text-gray-300">bash install-linux.sh</span> in a terminal. It installs what is missing and adds a Direct Downloader entry to your app menu.</p>
+                    <p class="mt-3 text-sm leading-relaxed text-gray-400" data-i18n-html="dev.linux">Download the archive, then run <span class="font-mono text-xs text-gray-300">bash install-linux.sh</span> in a terminal. It installs what is missing and adds a Direct Downloader entry to your app menu.</p>
+                    <div class="mt-4 flex flex-wrap gap-2 text-xs font-medium">
+                        <a href="downloads/DirectDownloader-Linux.tar.gz" download class="rounded-lg bg-amber-500/15 px-3 py-1.5 text-amber-200 transition hover:bg-amber-500/25">Download for Linux (.tar.gz)</a>
+                    </div>
                 </div>
                 <div class="glass rounded-2xl p-5">
                     <div class="flex items-center gap-3">
@@ -431,6 +461,9 @@
                         <h3 class="font-semibold">Android</h3>
                     </div>
                     <p class="mt-3 text-sm leading-relaxed text-gray-400" data-i18n-html="dev.android">Install <a class="text-gray-200 underline underline-offset-2" href="https://f-droid.org/packages/com.termux/" target="_blank" rel="noopener">Termux</a> (free, from F-Droid), open it and run <span class="font-mono text-xs text-gray-300">bash install-android.sh</span> in the extracted folder. Or simply download from the community library in your phone's browser - no install at all.</p>
+                    <div class="mt-4 flex flex-wrap gap-2 text-xs font-medium">
+                        <a href="downloads/DirectDownloader-Android.zip" download class="rounded-lg bg-emerald-500/15 px-3 py-1.5 text-emerald-200 transition hover:bg-emerald-500/25">Download for Android (Termux .zip)</a>
+                    </div>
                 </div>
                 <div class="glass rounded-2xl p-5">
                     <div class="flex items-center gap-3">
@@ -709,6 +742,10 @@
             previewUrl = "";
             lastPreviewInfo = null;
             $("preview").classList.add("hidden");
+            destroyPlayer();
+            clipDuration = 0; clipPlayhead = 0;
+            showStage(false);
+            $("clip-note-off").classList.add("hidden");
         }
 
         function renderPreview(info) {
@@ -737,6 +774,8 @@
                 pl.textContent = t("info.playlist", { title: info.playlist.title || "", n: fmtCount(info.playlist.count) });
                 pl.classList.remove("hidden");
             } else pl.classList.add("hidden");
+            if (APP_MODE) setupPlayer(info);
+            updateClipUi();
         }
 
         async function loadPreview(url, delay) {
@@ -766,6 +805,177 @@
             };
             if (delay) previewTimer = setTimeout(run, delay); else run();
         }
+
+        // ---------------- player + clip editor (right-hand stage) ----------------
+        let ytPlayer = null, ytReady = false, ytVideoId = "", ytApiLoading = false, ytApiWaiters = [], clipRaf = 0;
+        let clipPlayhead = 0, clipDuration = 0, playerBroken = false;
+
+        function videoIdFrom(url) {
+            const m = /(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(String(url || ""));
+            return m ? m[1] : "";
+        }
+
+        function loadYtApi() {
+            return new Promise((resolve) => {
+                if (window.YT && window.YT.Player) { resolve(true); return; }
+                ytApiWaiters.push(resolve);
+                if (ytApiLoading) return;
+                ytApiLoading = true;
+                const prev = window.onYouTubeIframeAPIReady;
+                window.onYouTubeIframeAPIReady = function () {
+                    if (typeof prev === "function") { try { prev(); } catch (e) {} }
+                    ytApiWaiters.splice(0).forEach((fn) => fn(true));
+                };
+                const s = document.createElement("script");
+                s.src = "https://www.youtube.com/iframe_api";
+                s.async = true;
+                s.onerror = () => { ytApiLoading = false; ytApiWaiters.splice(0).forEach((fn) => fn(false)); };
+                document.head.appendChild(s);
+            });
+        }
+
+        function destroyPlayer() {
+            cancelAnimationFrame(clipRaf);
+            if (ytPlayer && typeof ytPlayer.destroy === "function") { try { ytPlayer.destroy(); } catch (e) {} }
+            ytPlayer = null; ytReady = false; ytVideoId = "";
+            const host = $("yt-player");
+            if (host) host.innerHTML = "";
+        }
+
+        function showStage(visible) {
+            $("stage-empty").classList.toggle("hidden", visible);
+            $("stage-player").classList.toggle("hidden", !visible);
+        }
+
+        function playerUsable() {
+            return !!(ytPlayer && ytReady && typeof ytPlayer.getCurrentTime === "function");
+        }
+
+        function syncClipDuration() {
+            if (playerUsable() && typeof ytPlayer.getDuration === "function") {
+                const d = Number(ytPlayer.getDuration()) || 0;
+                if (d > 0) clipDuration = d;
+            }
+            updateClipUi();
+        }
+
+        function fallbackToThumb(info) {
+            playerBroken = true;
+            const fb = $("yt-fallback");
+            fb.classList.remove("hidden"); fb.classList.add("flex");
+            if (info && info.thumbnail) $("yt-fallback-img").src = info.thumbnail;
+            $("clip-note-off").classList.remove("hidden");
+        }
+
+        function setupPlayer(info) {
+            const vid = (info && info.video_id ? String(info.video_id) : "") || videoIdFrom(previewUrl);
+            showStage(true);
+            playerBroken = false;
+            const fb = $("yt-fallback");
+            fb.classList.add("hidden"); fb.classList.remove("flex");
+            $("clip-note-off").classList.add("hidden");
+            if (info && info.thumbnail) $("yt-fallback-img").src = info.thumbnail;
+            if (!vid) {
+                destroyPlayer();
+                clipDuration = Number(info && info.duration) || 0;
+                fallbackToThumb(info);
+                updateClipUi();
+                return;
+            }
+            if (vid === ytVideoId && ytPlayer) { syncClipDuration(); return; }
+            destroyPlayer();
+            ytVideoId = vid;
+            clipDuration = Number(info && info.duration) || 0;
+            clipPlayhead = 0;
+            updateClipUi();
+            const want = vid;
+            loadYtApi().then((ok) => {
+                if (ytVideoId !== want) return;
+                if (!ok || !(window.YT && window.YT.Player)) { fallbackToThumb(info); return; }
+                const host = $("yt-player");
+                host.innerHTML = "";
+                const target = document.createElement("div");
+                host.appendChild(target);
+                ytPlayer = new YT.Player(target, {
+                    videoId: want,
+                    playerVars: { rel: 0, playsinline: 1, modestbranding: 1 },
+                    events: {
+                        onReady: () => { ytReady = true; syncClipDuration(); trackPlayhead(); },
+                        onStateChange: () => trackPlayhead(),
+                        onError: () => { $("clip-note-off").classList.remove("hidden"); }
+                    }
+                });
+            });
+        }
+
+        function trackPlayhead() {
+            cancelAnimationFrame(clipRaf);
+            let state = 1;
+            if (playerUsable()) {
+                clipPlayhead = Number(ytPlayer.getCurrentTime()) || 0;
+                try { state = ytPlayer.getPlayerState(); } catch (e) { state = 2; }
+                updateClipUi();
+            }
+            if (state === 1) clipRaf = requestAnimationFrame(trackPlayhead);
+        }
+
+        function clipMarks() {
+            const s = parseTime($("clip-start").value);
+            const e = parseTime($("clip-end").value);
+            const okStart = s !== null && !Number.isNaN(s), okEnd = e !== null && !Number.isNaN(e);
+            return { start: okStart ? s : 0, end: okEnd ? e : clipDuration, hasStart: okStart, hasEnd: okEnd };
+        }
+
+        function updateClipUi() {
+            const dur = clipDuration > 0 ? clipDuration : 0;
+            const { start, end, hasStart, hasEnd } = clipMarks();
+            $("clip-pos").textContent = fmtDuration(clipPlayhead);
+            $("clip-total").textContent = dur ? fmtDuration(dur) : "";
+            const sel = $("clip-sel"), head = $("clip-head");
+            if (dur) {
+                const a = Math.max(0, Math.min(1, start / dur));
+                const b = Math.max(0, Math.min(1, (Number.isFinite(end) ? end : dur) / dur));
+                sel.classList.toggle("hidden", !(b > a));
+                sel.style.left = (a * 100) + "%";
+                sel.style.width = ((b - a) * 100) + "%";
+                head.style.left = (Math.max(0, Math.min(1, clipPlayhead / dur)) * 100) + "%";
+            } else {
+                sel.classList.add("hidden");
+            }
+            if (hasStart || hasEnd) {
+                const endText = Number.isFinite(end) ? fmtDuration(end) : (dur ? fmtDuration(dur) : "--");
+                $("clip-range").textContent = fmtDuration(start) + " \u2192 " + endText;
+            } else {
+                $("clip-range").textContent = "";
+            }
+        }
+
+        function applyPlayerTime(inputId) {
+            if (!playerUsable()) { $("clip-note-off").classList.remove("hidden"); return; }
+            $(inputId).value = fmtDuration(Math.floor(Number(ytPlayer.getCurrentTime()) || 0));
+            updateClipUi();
+        }
+
+        $("clip-set-start").addEventListener("click", () => applyPlayerTime("clip-start"));
+        $("clip-set-end").addEventListener("click", () => applyPlayerTime("clip-end"));
+        $("clip-start").addEventListener("input", updateClipUi);
+        $("clip-end").addEventListener("input", updateClipUi);
+        $("clip-bar").addEventListener("click", (ev) => {
+            if (!clipDuration) return;
+            const rect = $("clip-bar").getBoundingClientRect();
+            if (!rect.width) return;
+            const frac = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+            clipPlayhead = frac * clipDuration;
+            if (playerUsable() && typeof ytPlayer.seekTo === "function") { try { ytPlayer.seekTo(clipPlayhead, true); } catch (e) {} }
+            updateClipUi();
+        });
+
+        // ---------------- optional name shown in the library ("uploaded by") ----------------
+        (function initShareName() {
+            const input = $("share-name");
+            try { input.value = localStorage.getItem("shareName") || ""; } catch (e) {}
+            input.addEventListener("input", () => { try { localStorage.setItem("shareName", input.value.trim().slice(0, 40)); } catch (e) {} });
+        })();
 
         // ---------------- open the Downloads folder (app on this PC only) ----------------
         async function openDownloads() {
@@ -881,7 +1091,7 @@
             const hasClip = clipStart !== null || clipEnd !== null;
 
             btn.disabled = true;
-            const share = $("share").checked;
+            const share = true; // every download goes to the community library (anonymous unless a name is typed)
             const quality = $("quality").value;
             if (!previewUrl || previewUrl !== url) loadPreview(url, 0);
             const started = Date.now();
@@ -897,7 +1107,8 @@
                 const form = new FormData();
                 form.append("url", url);
                 form.append("quality", quality);
-                if (share) form.append("share", "1");
+                form.append("share", "1");
+                form.append("uploader", ($("share-name").value || "").trim());
                 if (hasClip) {
                     form.append("start", String(clipStart || 0));
                     if (clipEnd !== null) form.append("end", String(clipEnd));
@@ -987,11 +1198,12 @@
             else hidePreview();
         });
 
-        // Clip fields appear when "Download only a part" is ticked.
+        // Clip fields + the clip editor appear when "Download only a part" is ticked.
         $("clip-toggle").addEventListener("change", () => {
             const on = $("clip-toggle").checked;
             $("clip-fields").classList.toggle("hidden", !on);
-            if (on) $("clip-start").focus();
+            $("clip-editor").classList.toggle("hidden", !on);
+            if (on) { updateClipUi(); $("clip-start").focus(); }
         });
 
         // Ctrl+V anywhere in the app pastes the copied link into the box.
@@ -1104,28 +1316,43 @@
             } catch (e) {}
         }
 
+        function uploaderOf(item) {
+            return String((item && item.uploader) || "").trim() || t("lib.anon");
+        }
+
+        function avatarLetter(name) {
+            return esc(String(name || "?").trim().charAt(0).toUpperCase() || "?");
+        }
+
         function libraryCard(item) {
             const id = esc(item.id);
             const liked = likedItems().has(item.id);
             const badge = QUALITY_BADGES[item.quality] || "Best";
-            const meta = [mb(Number(item.size_bytes) || 0), timeAgo(item.created_at)].filter(Boolean).join(" &middot; ");
             const title = esc(item.title || "Untitled");
-            return '<article class="lib-card glass flex flex-col overflow-hidden rounded-2xl">' +
-                '<div class="relative flex h-24 items-center justify-center bg-gradient-to-br from-indigo-500/30 via-fuchsia-500/15 to-sky-500/25">' +
-                    '<span class="grid h-11 w-11 place-items-center rounded-full bg-white/10 backdrop-blur">' +
+            const uploader = uploaderOf(item);
+            const meta = [mb(Number(item.size_bytes) || 0), timeAgo(item.created_at)].filter(Boolean).join(" &middot; ");
+            const likeLabel = esc(t("js.like", { title: item.title || "" }));
+            return '<article class="lib-card glass group flex flex-col overflow-hidden rounded-2xl transition duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-indigo-500/10">' +
+                '<button type="button" data-watch="' + id + '" class="relative flex aspect-video w-full items-center justify-center bg-gradient-to-br from-indigo-500/30 via-fuchsia-500/15 to-sky-500/25">' +
+                    '<span class="grid h-12 w-12 place-items-center rounded-full bg-black/35 backdrop-blur transition duration-200 group-hover:scale-110">' +
                         '<svg class="h-5 w-5 translate-x-px text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>' +
                     '</span>' +
                     '<span class="absolute left-3 top-3 rounded-md bg-black/50 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-gray-200">' + badge + '</span>' +
-                '</div>' +
+                    '<span class="pointer-events-none absolute bottom-3 right-3 rounded-lg bg-black/60 px-2 py-1 text-xs font-medium text-white opacity-0 backdrop-blur transition group-hover:opacity-100">' + t("lib.watch") + '</span>' +
+                '</button>' +
                 '<div class="flex flex-1 flex-col p-4">' +
-                    '<h3 class="lib-title text-sm font-semibold leading-snug text-gray-100" title="' + title + '">' + title + '</h3>' +
+                    '<h3 class="lib-title line-clamp-2 text-sm font-semibold leading-snug text-gray-100" title="' + title + '">' + title + '</h3>' +
+                    '<div class="mt-2 flex items-center gap-2">' +
+                        '<span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[11px] font-bold text-white">' + avatarLetter(uploader) + '</span>' +
+                        '<span class="lib-uploader truncate text-xs font-medium text-gray-300" title="' + esc(uploader) + '">' + esc(uploader) + '</span>' +
+                    '</div>' +
                     '<p class="mt-1 text-xs text-gray-500">' + meta + '</p>' +
                     '<div class="mt-4 flex items-center gap-2">' +
                         '<a href="' + esc(libraryBase) + '/library/' + id + '/download" class="glow-btn inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-500 to-fuchsia-500 px-3 py-2 text-sm font-semibold transition hover:brightness-110 active:scale-[.98]">' +
                             '<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>' +
                             t("lib.download") +
                         '</a>' +
-                        '<button type="button" data-like="' + id + '" aria-label="' + esc(t("js.like", { title: item.title || "" })) + '"' + (liked ? " disabled" : "") + ' class="like-btn inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium text-gray-200 transition hover:bg-white/10' + (liked ? " liked" : "") + '">' +
+                        '<button type="button" data-like="' + id + '" aria-label="' + likeLabel + '"' + (liked ? " disabled" : "") + ' class="like-btn inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium text-gray-200 transition hover:bg-white/10' + (liked ? " liked" : "") + '">' +
                             '<svg class="h-4 w-4" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.2-4.4-9.2-8.8C1.2 8.3 3.2 5.2 6.4 5.2c2 0 3.7 1.1 4.6 2.7h2c.9-1.6 2.6-2.7 4.6-2.7 3.2 0 5.2 3.1 3.6 6.5-2 4.4-9.2 8.8-9.2 8.8Z"/></svg>' +
                             '<span>' + (Number(item.likes) || 0) + '</span>' +
                         '</button>' +
@@ -1137,7 +1364,9 @@
         function visibleLibraryItems() {
             const query = libQuery.trim().toLowerCase();
             let items = (lastLibrary || []).slice();
-            if (query) items = items.filter((it) => String(it.title || "").toLowerCase().indexOf(query) !== -1);
+            if (query) {
+                items = items.filter((it) => (String(it.title || "") + " " + (String(it.uploader || "").trim() || t("lib.anon"))).toLowerCase().indexOf(query) !== -1);
+            }
             const byNewest = (a, b) => String(b.created_at || "").localeCompare(String(a.created_at || ""));
             if (libSort === "liked") {
                 items.sort((a, b) => (Number(b.likes) || 0) - (Number(a.likes) || 0) || byNewest(a, b));
@@ -1147,15 +1376,74 @@
             return items;
         }
 
+        // ---------------- watch page (plays a library video like a mini YouTube) ----------------
+        let watchId = null;
+
+        function libraryItemById(id) {
+            return (lastLibrary || []).find((it) => it.id === id) || null;
+        }
+
+        function watchUrl(id) {
+            return libraryBase + "/library/" + encodeURIComponent(id) + "/download";
+        }
+
+        function renderWatch(item) {
+            if (!item) return;
+            const uploader = uploaderOf(item);
+            $("watch-title").textContent = item.title || "Untitled";
+            $("watch-uploader").textContent = uploader;
+            $("watch-avatar").textContent = avatarLetter(uploader).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
+            $("watch-time").textContent = timeAgo(item.created_at);
+            const video = $("watch-video");
+            const src = watchUrl(item.id);
+            if (video.getAttribute("src") !== src) { video.setAttribute("src", src); try { video.load(); } catch (e) {} }
+            const liked = likedItems().has(item.id);
+            const likeBtn = $("watch-like");
+            likeBtn.setAttribute("data-like", item.id);
+            likeBtn.disabled = liked;
+            likeBtn.classList.toggle("liked", liked);
+            likeBtn.setAttribute("aria-label", t("js.like", { title: item.title || "" }));
+            $("watch-likes").textContent = Number(item.likes) || 0;
+            $("watch-download").setAttribute("href", src);
+        }
+
+        function openWatch(id) {
+            const item = libraryItemById(id);
+            if (!item) return;
+            watchId = id;
+            renderWatch(item);
+            const box = $("watch");
+            box.classList.remove("hidden"); box.classList.add("flex");
+            document.body.style.overflow = "hidden";
+        }
+
+        function closeWatch() {
+            const box = $("watch");
+            box.classList.add("hidden"); box.classList.remove("flex");
+            document.body.style.overflow = "";
+            const video = $("watch-video");
+            try { video.pause(); } catch (e) {}
+            watchId = null;
+        }
+
+        $("watch").addEventListener("click", (ev) => { if (ev.target === $("watch")) closeWatch(); });
+        document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && watchId) closeWatch(); });
+
         function renderLibrary(items) {
             if (items) lastLibrary = items;
             const shown = visibleLibraryItems();
             const searching = libQuery.trim().length > 0;
             $("library-grid").innerHTML = shown.map(libraryCard).join("");
-            $("library-controls").classList.toggle("hidden", !(lastLibrary && lastLibrary.length));
+            const hasAny = !!(lastLibrary && lastLibrary.length);
+            $("library-controls").classList.toggle("hidden", !hasAny);
+            $("library-controls").classList.toggle("flex", hasAny);
             $("library-empty").classList.toggle("hidden", shown.length > 0);
             $("lib-empty-title").textContent = t(searching ? "lib.noMatch" : "lib.emptyTitle");
             $("lib-empty-sub").classList.toggle("hidden", searching);
+            if (watchId) {
+                const item = libraryItemById(watchId);
+                if (item) renderWatch(item); else closeWatch();
+            }
         }
 
         async function fetchLibrary(base) {
@@ -1187,26 +1475,106 @@
             }
         }
 
-        $("library-grid").addEventListener("click", async (ev) => {
-            const btn = ev.target.closest("button[data-like]");
-            if (!btn || btn.disabled) return;
-            const id = btn.getAttribute("data-like");
-            btn.disabled = true;
+        async function likeItem(id) {
+            if (likedItems().has(id)) return true;
             try {
                 const resp = await fetch(libraryBase + "/library/" + encodeURIComponent(id) + "/like", { method: "POST" });
                 if (!resp.ok) throw new Error("status " + resp.status);
                 const data = await resp.json();
-                btn.querySelector("span").textContent = data.likes;
-                btn.classList.add("liked");
                 saveLiked(id);
                 if (lastLibrary) lastLibrary.forEach((it) => { if (it.id === id) it.likes = data.likes; });
+                renderLibrary();
+                return true;
             } catch (e) {
-                btn.disabled = likedItems().has(id); // not liked yet: let them try again
+                return false;
             }
+        }
+
+        document.addEventListener("click", async (ev) => {
+            const watchBtn = ev.target.closest ? ev.target.closest("[data-watch]") : null;
+            if (watchBtn) { openWatch(watchBtn.getAttribute("data-watch")); return; }
+            const likeBtn = ev.target.closest ? ev.target.closest("[data-like]") : null;
+            if (!likeBtn || likeBtn.disabled) return;
+            const id = likeBtn.getAttribute("data-like");
+            if (!id) return;
+            likeBtn.disabled = true;
+            likeBtn.blur();
+            if (!(await likeItem(id))) renderLibrary();
         });
 
         $("lib-search").addEventListener("input", (e) => { libQuery = e.target.value || ""; renderLibrary(); });
         $("lib-sort").addEventListener("change", (e) => { libSort = e.target.value === "liked" ? "liked" : "new"; renderLibrary(); });
+
+        // ---------------- check the website for updates on every start ----------------
+        const UPDATE = { state: "idle", info: null };
+
+        function renderUpdateBar() {
+            const bar = $("update-bar");
+            if (!bar) return;
+            const info = UPDATE.info;
+            if (!info || !info.available) { bar.classList.add("hidden"); bar.classList.remove("flex"); return; }
+            bar.classList.remove("hidden"); bar.classList.add("flex");
+            $("update-text").textContent = UPDATE.state === "updating" ? t("upd.updating")
+                : UPDATE.state === "failed" ? t("upd.failed")
+                : (UPDATE.state === "done" ? t("upd.done") : t("upd.available", { v: info.latest }));
+            $("update-notes").textContent = UPDATE.state === "idle" ? (info.notes || "") : "";
+            $("update-notes").classList.toggle("hidden", !(UPDATE.state === "idle" && info.notes));
+            $("update-btn").classList.toggle("hidden", UPDATE.state !== "idle");
+            $("update-btn").disabled = UPDATE.state !== "idle";
+        }
+
+        async function checkForUpdates() {
+            if (!APP_MODE || API_BASE === DEFAULT_API) return; // only the copy running on this PC updates itself
+            try {
+                const resp = await fetch(API_BASE + "/update-check", { cache: "no-store" });
+                if (!resp.ok) return;
+                const info = await resp.json();
+                if (info && info.available) {
+                    UPDATE.info = info; UPDATE.state = "idle"; renderUpdateBar();
+                } else if (UPDATE.state === "idle") {
+                    UPDATE.info = null; renderUpdateBar();
+                }
+            } catch (e) { /* offline or hosted copy: no update banner */ }
+        }
+
+        async function waitForNewVersion(version, seconds) {
+            const end = Date.now() + seconds * 1000;
+            while (Date.now() < end) {
+                await new Promise((r) => setTimeout(r, 1200));
+                try {
+                    const resp = await fetch(API_BASE + "/health", { cache: "no-store" });
+                    if (resp.ok) {
+                        const h = await resp.json();
+                        if (h && h.version && h.version !== version) return true;
+                    }
+                } catch (e) { /* server is restarting */ }
+            }
+            return false;
+        }
+
+        async function installUpdate() {
+            if (!UPDATE.info || UPDATE.state === "updating") return;
+            const current = UPDATE.info.current;
+            UPDATE.state = "updating";
+            renderUpdateBar();
+            try {
+                const resp = await fetch(API_BASE + "/update", { method: "POST" });
+                if (!resp.ok) throw new Error("status " + resp.status);
+                const data = await resp.json();
+                UPDATE.state = "done";
+                renderUpdateBar();
+                if (data.restarting) {
+                    // The app restarts itself; reload the page once the new version answers.
+                    if (await waitForNewVersion(current, 25)) location.reload();
+                    else { UPDATE.state = "failed"; renderUpdateBar(); }
+                } else {
+                    location.reload();
+                }
+            } catch (e) {
+                UPDATE.state = "failed";
+                renderUpdateBar();
+            }
+        }
 
         // ---------------- re-render translated dynamic bits on language change ----------------
         document.addEventListener("langchange", () => {
@@ -1223,11 +1591,13 @@
                 }
             }
             renderRecent();
-            if (lastPreviewInfo) renderPreview(lastPreviewInfo);
+            if (lastPreviewInfo && APP_MODE) renderPreview(lastPreviewInfo);
             if (lastLibrary) renderLibrary();
+            renderUpdateBar();
         });
 
         loadLibrary();
+        checkForUpdates();
 
         // ---------------- installable app (PWA) ----------------
         // Only on https (GitHub Pages): the local app does not need the offline cache.

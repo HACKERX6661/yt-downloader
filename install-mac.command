@@ -44,7 +44,7 @@ fi
 
 # ---------- 2. Copy the app files ----------
 mkdir -p "$INSTALL_DIR" || { note "Could not create $INSTALL_DIR"; pause; exit 1; }
-for f in app.py index.html i18n.js requirements.txt icon.ico icon.png manifest.webmanifest sw.js icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png uninstall-mac.command; do
+for f in app.py index.html i18n.js requirements.txt version.json qjs icon.ico icon.png manifest.webmanifest sw.js icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png uninstall-mac.command; do
   if [ -f "$SRC/$f" ]; then cp -f "$SRC/$f" "$INSTALL_DIR/$f"; fi
 done
 if [ ! -f "$INSTALL_DIR/app.py" ]; then

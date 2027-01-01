@@ -1,6 +1,6 @@
 # Direct Downloader (yt-downloader)
 
-Paste a video link, get the file - or drag a YouTube link onto the page and it starts by itself. The page is in glass style, speaks 15 languages, and can share videos to a **community library** where anyone can download them and leave a like. It works on Windows, macOS, Linux and Android, and can be installed as an app (PWA) on phones and computers.
+Paste a video link, get the file - or drag a YouTube link onto the page and it starts by itself. The page is in glass style, speaks 15 languages, and comes as a desktop app with its own window: preview player with a clip editor, and a **community library** where every download shows up so anyone can watch it, download it or leave a like. It works on Windows, macOS, Linux and Android, and can be installed as an app (PWA) on phones and computers. The app checks for a newer version every time it starts and installs it with one click.
 
 | Part | Files | Runs on |
 | - | - | - |
@@ -24,8 +24,13 @@ Everything is in the [`downloads/`](downloads) folder (also linked on the site):
 | `DirectDownloaderSetup-x86.exe` | Same installer for old 32-bit Windows |
 | `DirectDownloader-Portable-x64.zip` | Portable (64-bit): unzip anywhere, run `Start Direct Downloader.bat`, nothing to install |
 | `DirectDownloader-Portable-x86.zip` | Portable (32-bit): same for old 32-bit Windows |
+| `DirectDownloader-macOS.zip` | macOS installer folder - unzip, then double-click `install-mac.command` |
+| `DirectDownloader-Linux.tar.gz` | Linux installer folder - unpack, then run `bash install-linux.sh` |
+| `DirectDownloader-Android.zip` | Android (Termux) installer folder - extract in Termux and run `bash install-android.sh` |
 
-The **portable ZIPs** bring their own Python and download ffmpeg once on first start; deleting the folder removes the app.
+The **portable ZIPs** bring their own Python and download ffmpeg once on first start; deleting the folder removes the app. The app is the same everywhere - only the package differs per system: a setup `.exe` on Windows, a `.command` script folder on macOS, a tarball on Linux and a Termux script on Android. There is no real Android APK or iPhone app: Apple does not allow downloader apps, and on Android the site itself installs as an app (PWA) or you use Termux.
+
+Each package contains the same app files (including `qjs.exe` for Windows and `version.json` for updates). On macOS and Linux the small QuickJS helper is downloaded once into the install folder the first time it is needed.
 
 ## Install the app (Windows 10/11, recommended)
 
@@ -37,9 +42,9 @@ That's it. The installer:
 - installs **Python** and **ffmpeg** by itself via the built-in `winget` if you don't have them,
 - copies the app to `%LOCALAPPDATA%\Programs\Direct Downloader` and creates its own private `.venv` there (no admin rights needed),
 - puts a **Direct Downloader** icon on your Desktop and in the Start Menu,
-- starts the app once and opens the page in your browser.
+- starts the app once and opens it in its own app window (Edge/Chrome app mode; a normal browser tab if neither is installed).
 
-After that, open **Direct Downloader** from the Desktop or Start Menu like any other app. It runs quietly in the background (no black window) and the page opens in your browser. Clicking the icon again just brings the page back. To remove it, use **Uninstall Direct Downloader** in the Start Menu - your downloaded videos stay untouched.
+After that, open **Direct Downloader** from the Desktop or Start Menu like any other app. It runs quietly in the background (no black window) and the page opens in its own window. Clicking the icon again just brings the window back. On every start the app checks `version.json` on GitHub and offers a one-click update when a newer version exists. To remove it, use **Uninstall Direct Downloader** in the Start Menu - your downloaded videos stay untouched.
 
 The very first install takes about two minutes, later starts take a few seconds. If the app ever fails to open, check `%LOCALAPPDATA%\DirectDownloader\app.log`.
 
@@ -49,6 +54,7 @@ Prefer not to install anything? Double-click **`start.bat`** in the extracted fo
 
 ## Install the app on other devices
 
+- **Downloads folder:** unzip `DirectDownloader-macOS.zip` / download `DirectDownloader-Linux.tar.gz` or `DirectDownloader-Android.zip` from `downloads/` (or the site's "Works on every device" section), then follow the steps below.
 - **macOS:** extract the ZIP and double-click `install-mac.command` (right-click > Open if macOS blocks it). It uses the built-in Python 3 (or opens Apple's installer for it), installs ffmpeg (Homebrew or a static build), creates `~/Applications/Direct Downloader.app` with a proper icon, and starts it. The app uses port **5057** on macOS because AirPlay takes 5000.
 - **Linux:** extract the ZIP and run `bash install-linux.sh` in a terminal. It installs Python 3 / ffmpeg with your package manager when missing (static ffmpeg as a fallback), puts everything in `~/.local/share/direct-downloader`, and adds a **Direct Downloader** entry to your app menu plus the `direct-downloader` command.
 - **Android:** install **Termux** (free) from [F-Droid](https://f-droid.org/packages/com.termux/), extract the ZIP inside Termux (for example in `~/download`) and run `bash install-android.sh`. It installs Python and ffmpeg via `pkg`, adds the `direct-downloader` command and a "Direct Downloader" shortcut in `~/.shortcuts` for the free **Termux:Widget** app, then starts it and opens your browser. Keep the Termux notification alive while downloading (disable battery optimisation for Termux).
@@ -66,19 +72,22 @@ Each installer is a plain readable script. The macOS, Linux and Android ones are
 - **Quality picker** - Best available, 1080p, 720p, 480p, 360p, or Audio only (M4A).
 - **Open Downloads folder** - in the app on your own PC, a button opens the folder where the browser saves your videos.
 - **Recent downloads** - your last downloads are kept in this browser as chips; click one to download it again.
-- **Community library** - tick "Add to community library" (on by default) when downloading and the video appears in the shared library, where anyone can download it and leave a like. The library has a **search box** and **sorting** (newest / most liked).
+- **Preview player + clip editor** - when a video is ready (or from the library) it can be played right in the app; set a start and end point on the timeline or type the times, and download just that piece as a clip.
+- **Community library** - every download is added to the shared library automatically, anonymously. If you type a name in the optional "Your name" box, it shows as "uploaded by" (leave it empty to stay anonymous). In the library anyone can **watch** a video on its watch page (with likes), download it with one click, or leave a like. The library has a **search box** (title or uploader) and **sorting** (newest / most liked).
+- **Own app window** - when installed, the app opens its own window (Edge or Chrome in app mode) instead of a browser tab.
+- **Automatic updates** - on every start the app compares its version with `version.json` on GitHub and shows an update bar with one click to install it.
 - **15 languages** - English, Deutsch, Español, Français, Português, Italiano, Polski, Русский, Українська, Türkçe, العربية (right-to-left), हिन्दी, 中文, 日本語, 한국어. The page picks your browser language automatically; the picker in the header changes it and remembers your choice.
 
 ## Community library
 
-When "Add to community library" is ticked, the finished video is uploaded to the cloud (Supabase: files in a private bucket, one row per video in a table). The page lists shared videos below the downloader and on the site; each card has a Download button and a like button. Likes are stored per browser, so one visitor can like a video once. Identical files are only stored once.
+Every finished download is uploaded to the cloud (Supabase: files in a private bucket, one row per video in a table). It is anonymous by default; the optional name typed in "Your name" is stored as the uploader. The page lists shared videos below the downloader and on the site; each card opens a watch page (player, uploader, likes, Download button). Likes are stored per browser, so one visitor can like a video once. Identical files are only stored once, and a clip is stored as its own item.
 
 **Until the cloud is set up the library section simply stays hidden** - everything else works as usual.
 
 ### One-time setup (for the repo owner)
 
 1. Create a free project at [supabase.com](https://supabase.com) (no credit card needed).
-2. In the Supabase dashboard open **SQL Editor**, paste the whole contents of `supabase_setup.sql` and click **Run**. This creates the `library_items` table, the private `videos` bucket, the `like_library_item` function and the security rules.
+2. In the Supabase dashboard open **SQL Editor**, paste the whole contents of `supabase_setup.sql` and click **Run**. This creates the `library_items` table (including the optional `uploader` name), the private `videos` bucket, the `like_library_item` function and the security rules. If your library already existed before version 2.2.0, run `supabase_migration_uploader.sql` instead - it only adds the `uploader` column. Without it the app still works: names are simply not saved.
 3. On [Render](https://dashboard.render.com), open the `my-yt-downloader` service: **Environment > Add Environment Variable**:
    - `SUPABASE_URL` = your Project URL (Supabase: Project Settings > Data API)
    - `SUPABASE_SERVICE_KEY` = your `service_role` secret key (Supabase: Project Settings > API Keys)
@@ -90,7 +99,7 @@ Both values are secrets: set them only in Render's environment settings, never i
 
 - A backend that has `SUPABASE_URL` + `SUPABASE_SERVICE_KEY` (the hosted one) uploads shared videos straight to Supabase.
 - Everyone's local app has no cloud keys: it forwards shared videos to the hosted backend (`LIBRARY_API`), and when its own library is "not configured" the page browses the hosted library instead. So all users see the same library.
-- Set `LIBRARY_API` to an empty string to switch sharing off in a local app.
+- The local app always sends the finished video to the library (`share=1`); `LIBRARY_API=""` makes it skip the upload instead of failing.
 - Library downloads are proxied by the backend (`GET /library/<id>/download`), so the bucket itself stays private.
 
 ### Library API
@@ -98,19 +107,22 @@ Both values are secrets: set them only in Render's environment settings, never i
 | Method & path | What it does |
 | - | - |
 | `GET /library?limit=60` | `{"configured": true, "items": [...]}` - newest first. `{"configured": false, ...}` when no cloud is set up. |
-| `POST /library/upload` | multipart: `file`, `title`, `quality`, optional `source`. Returns `201` (added), `200` (duplicate), `413` (too big), `503` (library off). |
+| `POST /library/upload` | multipart: `file`, `title`, `quality`, optional `source` and `uploader` (max 40 chars, default "Anonymous"). Returns `201` (added), `200` (duplicate), `413` (too big), `503` (library off). |
 | `POST /library/<id>/like` | Adds one like, returns `{"likes": n}`. |
 | `GET /library/<id>/download` | Streams the stored file with a proper filename. |
 
-`POST /download` accepts an optional `share=1` form field; the response header `X-Library` tells the page whether sharing worked (`added`, `duplicate`, `failed`, `off`).
+`POST /download` accepts `share=1` and an optional `uploader` form field; the response header `X-Library` tells the page whether sharing worked (`added`, `duplicate`, `failed`, `off`).
 
 ### Download, preview and utility API
 
 | Method & path | What it does |
 | - | - |
 | `POST /info` | Form field `url`. Returns `{"ok": true, "title", "channel", "duration", "views", "thumbnail", "live", "playlist": {"title", "count"} | null}` for the link preview. Cached in memory for 10 minutes. |
-| `POST /download` | Form fields `url`, `quality`, optional `share=1`, optional `start` and `end` (seconds, `mm:ss` or `h:mm:ss`) to cut a clip. Clip errors return `400` with a readable message (bad time, end before start, longer than 6 hours, ffmpeg missing). |
+| `POST /download` | Form fields `url`, `quality`, `share=1`, optional `uploader`, optional `start` and `end` (seconds, `mm:ss` or `h:mm:ss`) to cut a clip. Clip errors return `400` with a readable message (bad time, end before start, longer than 6 hours, ffmpeg missing). |
 | `POST /open-downloads` | Opens the Downloads folder of the computer running the server. Only allowed from `127.0.0.1` / `::1` (so a hosted server returns `403`). |
+| `GET /health` | `{"ok": true, "version": "2.2.0", "library": true/false, ...}`. |
+| `GET /update-check` | Compares the running version with `version.json` on GitHub: `{"current", "latest", "available", "notes"}`. Disabled on gunicorn. |
+| `POST /update` | Downloads the newer app files from GitHub, replaces them, reinstalls requirements if they changed and restarts. Only allowed from `127.0.0.1` / `::1` and not on gunicorn. |
 
 ### Moderation
 
@@ -127,7 +139,11 @@ The library is public: anyone who opens the page can download and like, no accou
 | `SUPABASE_BUCKET` | `videos` | Storage bucket name. |
 | `LIBRARY_API` | hosted `/library/upload` | Where a local app forwards shared videos. Empty string = never share. |
 | `MAX_LIBRARY_UPLOAD_MB` | `200` | Largest file the library accepts. |
-| `YTDLP_COOKIES_FILE`, `YTDLP_COOKIES_B64`, `YTDLP_PROXY` | - | Only needed if YouTube blocks the server (see below). |
+| `YTDLP_COOKIES_FILE`, `YTDLP_COOKIES_B64`, `YTDLP_PROXY` | - | Only needed if YouTube still blocks the server (see below). |
+| `QJS_BIN` | - | Full path to a QuickJS binary (`qjs` / `qjs.exe`). Otherwise the bundled one is used, or downloaded once from GitHub into the app folder. Deno and Node are also used when installed. |
+| `UPDATE_BASE` | this repo on GitHub (`main`) | Where `version.json` and the update files are fetched from. Empty string turns update checks off. |
+| `DIRECT_DOWNLOADER_NO_RESTART` | - | `1` = the in-app updater does not restart the app by itself. |
+| `DIRECT_DOWNLOADER_BROWSER_TAB` | - | `1` = open the page in a normal browser tab instead of the app's own window. |
 
 ## Run the backend locally (manual)
 
@@ -156,7 +172,9 @@ Free Render instances sleep after ~15 minutes idle; the first request after that
 
 ## If YouTube blocks the server ("Sign in to confirm you're not a bot")
 
-Hosting providers' IPs are often flagged by YouTube. Optional environment variables on the backend host:
+YouTube often asks for a "bot check" after many downloads from the same internet connection. yt-dlp can solve that check when it has a JavaScript engine, so the app ships a tiny one: **QuickJS** (`qjs.exe`, about 2 MB, from the quickjs-ng project) together with the `yt-dlp-ejs` package. The backend hands both to yt-dlp automatically (`js_runtimes` + `remote_components`), retries the download with another player client when the first one is refused ("This video is DRM protected", "needs to be reloaded", "Sign in to confirm you're not a bot"), and strips yt-dlp's colour codes from error messages. If QuickJS is missing it is downloaded once from GitHub; Deno or Node work too if they are installed.
+
+If your internet connection is still blocked (for example a whole shared network), waiting a few minutes or switching to a phone hotspot usually helps. Optional environment variables on the backend host:
 
 - Cookies: export `cookies.txt` from a browser logged in to YouTube (extension "Get cookies.txt LOCALLY"), then in Render: **Environment > Secret Files > Add Secret File**, filename `cookies.txt`; and add env var `YTDLP_COOKIES_FILE` = `/etc/secrets/cookies.txt`. Alternatively set `YTDLP_COOKIES_B64` to the base64 of the file.
 - `YTDLP_PROXY` - a proxy URL, e.g. `http://user:pass@host:port`.
@@ -181,17 +199,20 @@ The translations were written with care but not proof-read by native speakers - 
 | `install-linux.sh` / `uninstall-linux.sh` | Installer and uninstaller for Linux desktops. |
 | `install-android.sh` / `uninstall-android.sh` | Installer and uninstaller for Android (Termux). |
 | `start.bat` | Portable launcher for Windows (no install). |
-| `downloads/` | Ready-made downloads: `DirectDownloaderSetup.exe` (x64), `DirectDownloaderSetup-x86.exe`, `DirectDownloader-Portable-x64.zip`, `DirectDownloader-Portable-x86.zip`. |
+| `downloads/` | Ready-made downloads: Windows setup `.exe` (64-bit / 32-bit), Windows portable `.zip` (64-bit / 32-bit), `DirectDownloader-macOS.zip`, `DirectDownloader-Linux.tar.gz`, `DirectDownloader-Android.zip`. |
 | `icon.ico` | App icon and favicon. |
 | `manifest.webmanifest`, `sw.js`, `icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` | PWA files: make the site installable as an app and allow offline loading of the page shell. |
-| `supabase_setup.sql` | One-paste database + storage setup for the community library. |
-| `requirements.txt` | flask, requests, yt-dlp, gunicorn. |
+| `supabase_setup.sql` | One-paste database + storage setup for the community library (new installs). |
+| `supabase_migration_uploader.sql` | Small SQL snippet that adds the optional `uploader` name to an existing library. |
+| `version.json` | The newest version number + notes, read by the app's update check on every start. |
+| `qjs.exe` | Bundled QuickJS JavaScript engine (Windows 64-bit) so yt-dlp can pass YouTube's bot check; the 32-bit build and other systems fetch their own copy. |
+| `requirements.txt` | flask, requests, yt-dlp, yt-dlp-ejs, gunicorn. |
 | `render.yaml` | Render Blueprint. |
 
 ## Notes
 
 - Quality: "Best available", or a max height (the video never goes above the chosen height, so a 480p-only video downloads as 480p when you ask for 720p), or Audio only as M4A. Video is "H.264 + AAC" MP4. Playlists are ignored; only the first video is downloaded.
-- A transient YouTube 403/429 is retried once automatically.
+- A transient YouTube 403/429, a DRM message or a bot check is retried automatically with a different player client before the app gives up.
 - The server downloads the whole merged file into a temp folder before sending it, and the browser buffers it in memory before saving. Fine for typical clips; very large or very long videos may hit the host's disk/memory or the 300 s gunicorn timeout.
 - Clips are cut with yt-dlp's `download_ranges` + `force_keyframes_at_cuts`, so the cut is frame-accurate but re-encoding takes a little CPU; clips need ffmpeg.
 - Downloading videos may violate a site's terms of service. Use it for content you have the right to download.

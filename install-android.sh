@@ -51,7 +51,7 @@ if ! mkdir -p "$INSTALL_DIR" "$BIN_DIR" "$SHORTCUT_DIR"; then
   note "Could not create $INSTALL_DIR. Keep this folder in Termux's home (e.g. ~/download) and try again."
   exit 1
 fi
-for f in app.py index.html i18n.js requirements.txt icon.ico icon.png manifest.webmanifest sw.js icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png uninstall-android.sh; do
+for f in app.py index.html i18n.js requirements.txt version.json qjs icon.ico icon.png manifest.webmanifest sw.js icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png uninstall-android.sh; do
   if [ -f "$SRC/$f" ]; then cp -f "$SRC/$f" "$INSTALL_DIR/$f"; fi
 done
 if [ ! -f "$INSTALL_DIR/app.py" ]; then

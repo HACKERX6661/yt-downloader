@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import os
+import platform
 import re
 import shutil
 import socket
@@ -36,6 +37,14 @@ ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "*").strip() or "*"
 # Quality choices offered by the page. "best" = highest available; the numbers
 # are a maximum height ("720" never picks anything taller than 720p).
 QUALITIES = ("best", "1080", "720", "480", "360", "audio")
+
+# Version of this app. On every start the page asks the website (version.json in
+# the repository) whether a newer version exists and offers a one-click update.
+APP_VERSION = "2.2.0"
+UPDATE_BASE = os.environ.get("UPDATE_BASE", "https://raw.githubusercontent.com/HACKERX6661/yt-downloader/main").strip().rstrip("/")
+UPDATE_FILES = ("app.py", "index.html", "i18n.js", "requirements.txt", "manifest.webmanifest", "sw.js",
+                "icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png",
+                "version.json")
 
 # ---------------------------------------------------------------------------
 # Community library (optional). Videos are stored in a Supabase project: files
@@ -96,8 +105,92 @@ BOT_CHECK_CLIENTS = ("tv", "ios", "android_vr", "android", "web", "mweb", "web_e
 CLIENT_RETRY_MARKERS = (
     "sign in to confirm", "not a bot", "403", "429", "unable to download video data",
     "requested format is not available", "no video formats found", "failed to extract",
-    "player client", "unable to extract", "po token",
+    "player client", "unable to extract", "po token", "drm protected",
+    "needs to be reloaded", "please sign in", "no player url available",
 )
+
+# ---------------------------------------------------------------------------
+# JavaScript runtime for yt-dlp. YouTube's "confirm you're not a bot" wall is
+# solved by yt-dlp running the page's little JS challenge (PO token). That needs
+# a JavaScript engine: Deno or Node if the PC has one, otherwise the tiny QuickJS
+# binary (qjs.exe, under 2 MB) that ships with the app and is fetched once from
+# GitHub if it is missing.
+# ---------------------------------------------------------------------------
+QJS_RELEASE = "https://github.com/quickjs-ng/quickjs/releases/download/v0.19.0/"
+QJS_ASSETS = {
+    ("Windows", "amd64"): "qjs-windows-x86_64.exe", ("Windows", "x86"): "qjs-windows-x86.exe",
+    ("Linux", "x86_64"): "qjs-linux-x86_64", ("Linux", "aarch64"): "qjs-linux-aarch64",
+    ("Linux", "armv7l"): "qjs-linux-armv7", ("Darwin", "x86_64"): "qjs-darwin-x86_64",
+    ("Darwin", "arm64"): "qjs-darwin-arm64",
+}
+QJS_BIN = os.environ.get("QJS_BIN", "").strip()  # optional: full path to qjs / qjs.exe
+_qjs_lock = threading.Lock()
+_qjs_path = None
+_qjs_tried = False
+
+
+def _qjs_asset():
+    """QuickJS download for this PC (Windows / Linux / macOS, 32 or 64 bit), or None."""
+    machine = (platform.machine() or "").lower()
+    machine = {"amd64": "amd64", "x86_64": "x86_64", "x86": "x86", "i386": "x86", "i686": "x86",
+               "arm64": "arm64", "aarch64": "aarch64", "armv7l": "armv7l"}.get(machine, machine)
+    return QJS_ASSETS.get((platform.system(), machine))
+
+
+def _qjs_filename():
+    return "qjs.exe" if os.name == "nt" else "qjs"
+
+
+def _find_qjs():
+    """Path of the bundled QuickJS engine, or None when it is not there."""
+    if QJS_BIN and os.path.isfile(QJS_BIN):
+        return QJS_BIN
+    name = _qjs_filename()
+    for folder in (BASE_DIR, os.path.join(BASE_DIR, "qjs"), os.path.join(BASE_DIR, "tools")):
+        candidate = os.path.join(folder, name)
+        if os.path.isfile(candidate):
+            return candidate
+    return shutil.which("qjs")
+
+
+def _ensure_qjs():
+    """Return the QuickJS path. Downloads it once next to app.py when it is missing."""
+    global _qjs_path, _qjs_tried
+    if _qjs_path and os.path.isfile(_qjs_path):
+        return _qjs_path
+    if _qjs_tried:
+        return None
+    with _qjs_lock:
+        found = _find_qjs()
+        if not found and not _qjs_tried:
+            _qjs_tried = True
+            asset = _qjs_asset()
+            target = os.path.join(BASE_DIR, _qjs_filename())
+            if asset and os.access(BASE_DIR, os.W_OK):
+                try:
+                    resp = requests.get(QJS_RELEASE + asset, timeout=60)
+                    if resp.ok and len(resp.content) > 200000:
+                        tmp = target + ".part"
+                        with open(tmp, "wb") as fh:
+                            fh.write(resp.content)
+                        os.replace(tmp, target)
+                        if os.name != "nt":
+                            os.chmod(target, 0o755)
+                        found = target
+                except (requests.RequestException, OSError):
+                    found = None
+            if found:
+                _qjs_path = found
+        return found
+
+
+def _js_runtimes():
+    """Tell yt-dlp which JavaScript engines it may use to solve YouTube's challenge."""
+    runtimes = {"deno": {}, "node": {}}
+    qjs = _ensure_qjs()
+    if qjs:
+        runtimes["quickjs"] = {"path": qjs}
+    return runtimes
 
 
 def _cookies_path():
@@ -143,9 +236,12 @@ def _find_ffmpeg():
 
 
 def _apply_net_options(opts, client=None):
-    """Cookie / proxy / client settings shared by download and info requests."""
+    """Cookie / proxy / client / JS runtime settings shared by download and info requests."""
     if client:
         opts["extractor_args"] = {"youtube": {"player_client": [client]}}
+    opts["js_runtimes"] = _js_runtimes()
+    # Only used when the yt-dlp-ejs package is missing: fetch the challenge scripts from GitHub.
+    opts["remote_components"] = ["ejs:github"]
     cookies = _cookies_path()
     if cookies:
         opts["cookiefile"] = cookies
@@ -189,11 +285,24 @@ def _error(message, status=400):
     return jsonify({"error": message}), status
 
 
+def _strip_ansi(text):
+    """yt-dlp colours its error messages; those "\x1b[0;31m" codes must never reach the page."""
+    return re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", str(text or ""))
+
+
 def _friendly_error(raw):
     """Turn yt-dlp's raw error text into something a user can act on."""
-    text = re.sub(r"^ERROR:\s*", "", str(raw)).strip()
+    text = re.sub(r"^ERROR:\s*", "", _strip_ansi(raw)).strip()
     lower = text.lower()
-    if "sign in to confirm" in lower or "not a bot" in lower or "no player url available" in lower:
+    if "drm protected" in lower:
+        return (
+            "YouTube only offered a DRM-locked copy of this video, so it cannot be saved. "
+            "YouTube does this to slow down many downloads from one internet connection: "
+            "wait a few minutes and try again, or switch to another connection "
+            "(for example a phone hotspot)."
+        )
+    if ("sign in to confirm" in lower or "not a bot" in lower or "no player url available" in lower
+            or "needs to be reloaded" in lower):
         return (
             "YouTube is asking this server to prove it is not a bot. "
             "This usually happens on hosting providers' IPs. "
@@ -537,11 +646,123 @@ def health():
             "ffmpeg": bool(_find_ffmpeg()),
             "client_fallbacks": True,
             "library": _supabase_configured(),
-            "endpoints": {"download": "POST /download (form fields: url, quality, share, start, end)",
+            "version": APP_VERSION,
+            "endpoints": {"download": "POST /download (form fields: url, quality, share, start, end, uploader)",
                           "info": "POST /info (form field: url)",
-                          "library": "GET /library"},
+                          "library": "GET /library",
+                          "update": "GET /update-check, POST /update"},
         }
     )
+
+
+# ---------------------------------------------------------------------------
+# Updates: the app checks the website for a newer version on every start
+# ---------------------------------------------------------------------------
+def _version_tuple(value):
+    parts = []
+    for piece in re.split(r"[^0-9]+", str(value or "")):
+        parts.append(int(piece) if piece.isdigit() else 0)
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts[:4])
+
+
+def _updates_supported():
+    # The hosted copy (Render, gunicorn) is updated by git push, never by itself.
+    return bool(UPDATE_BASE) and "gunicorn" not in os.path.basename(sys.argv[0] or "").lower()
+
+
+@app.get("/update-check")
+def update_check():
+    info = {"current": APP_VERSION, "latest": APP_VERSION, "available": False, "notes": "", "source": UPDATE_BASE}
+    if not _updates_supported():
+        return jsonify(info)
+    try:
+        resp = requests.get(UPDATE_BASE + "/version.json?t=%d" % int(time.time()), timeout=8)
+        data = resp.json() if resp.ok else {}
+        if not isinstance(data, dict):
+            data = {}
+    except (requests.RequestException, ValueError):
+        data = {}
+    latest = _clean_text(data.get("version"), 20)
+    if latest:
+        info["latest"] = latest
+        info["notes"] = _clean_text(data.get("notes"), 300)
+        info["available"] = _version_tuple(latest) > _version_tuple(APP_VERSION)
+    return jsonify(info)
+
+
+def _schedule_restart():
+    """Start a fresh copy of the app after this process exits (used after an update)."""
+    if os.environ.get("DIRECT_DOWNLOADER_NO_RESTART") == "1":
+        return False
+    import subprocess
+    python = sys.executable
+    pythonw = os.path.join(os.path.dirname(python), "pythonw.exe")
+    if sys.platform.startswith("win") and os.path.isfile(pythonw):
+        python = pythonw  # no console window for the restarted app
+    helper = (
+        "import subprocess, time\n"
+        "time.sleep(2.0)\n"
+        "kw = {'cwd': r'%s', 'stdin': subprocess.DEVNULL, 'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}\n"
+        "if hasattr(subprocess, 'DETACHED_PROCESS'):\n"
+        "    kw['creationflags'] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP\n"
+        "else:\n"
+        "    kw['start_new_session'] = True\n"
+        "subprocess.Popen([r'%s', r'%s', '--open'], **kw)\n"
+    ) % (BASE_DIR, python, os.path.join(BASE_DIR, "app.py"))
+    try:
+        kw = {"cwd": BASE_DIR, "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+        if sys.platform.startswith("win"):
+            kw["creationflags"] = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        else:
+            kw["start_new_session"] = True
+        subprocess.Popen([sys.executable, "-c", helper], **kw)
+        return True
+    except Exception:
+        return False
+
+
+@app.post("/update")
+def update_apply():
+    if request.remote_addr not in ("127.0.0.1", "::1"):
+        return _error("Only works in the app on your own PC.", 403)
+    if not _updates_supported():
+        return _error("Updates are switched off on this copy.", 403)
+    import subprocess
+    stamp = int(time.time())
+    for name in UPDATE_FILES:
+        try:
+            resp = requests.get("%s/%s?t=%d" % (UPDATE_BASE, name, stamp), timeout=25)
+        except requests.RequestException:
+            return _error("Could not reach the update server. Check your internet connection and try again.", 502)
+        if not resp.ok or not resp.content:
+            if name == "version.json":
+                continue  # optional: only used to show the notes
+            return _error("Could not download %s (HTTP %s)." % (name, resp.status_code), 502)
+        if name == "app.py":
+            try:
+                compile(resp.content.decode("utf-8"), "app.py", "exec")
+            except (SyntaxError, UnicodeDecodeError):
+                return _error("The update on the server looks broken. Please try again later.", 502)
+        tmp = os.path.join(BASE_DIR, name + ".new")
+        try:
+            with open(tmp, "wb") as fh:
+                fh.write(resp.content)
+            os.replace(tmp, os.path.join(BASE_DIR, name))
+        except OSError as exc:
+            return _error("Could not write the update: %s" % exc, 500)
+    # New or changed packages? Install them quietly (best effort - never fatal).
+    try:
+        subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+                        "-r", os.path.join(BASE_DIR, "requirements.txt")],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
+    except Exception:
+        pass
+    restarting = _schedule_restart()
+    if restarting:
+        threading.Timer(0.8, lambda: os._exit(0)).start()
+    return jsonify({"ok": True, "restarting": restarting, "current": APP_VERSION})
 
 
 # ---------------------------------------------------------------------------

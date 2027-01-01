@@ -13,6 +13,7 @@ create table if not exists public.library_items (
     file_hash text not null unique,          -- sha256 of the file: blocks duplicates
     storage_path text not null,              -- where the file sits in the bucket
     source text not null default 'app',
+    uploader text not null default 'Anonymous', -- optional name typed in the app
     likes integer not null default 0,
     created_at timestamptz not null default now()
 );
