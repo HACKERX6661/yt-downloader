@@ -40,7 +40,7 @@ QUALITIES = ("best", "1080", "720", "480", "360", "audio")
 
 # Version of this app. On every start the page asks the website (version.json in
 # the repository) whether a newer version exists and offers a one-click update.
-APP_VERSION = "2.2.0"
+APP_VERSION = "2.2.1"
 UPDATE_BASE = os.environ.get("UPDATE_BASE", "https://raw.githubusercontent.com/HACKERX6661/yt-downloader/main").strip().rstrip("/")
 UPDATE_FILES = ("app.py", "index.html", "i18n.js", "requirements.txt", "manifest.webmanifest", "sw.js",
                 "icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png",
@@ -304,10 +304,11 @@ def _friendly_error(raw):
     if ("sign in to confirm" in lower or "not a bot" in lower or "no player url available" in lower
             or "needs to be reloaded" in lower):
         return (
-            "YouTube is asking this server to prove it is not a bot. "
-            "This usually happens on hosting providers' IPs. "
-            "Set YTDLP_COOKIES_B64 (a cookies.txt exported from a logged-in browser) "
-            "or YTDLP_PROXY on the server and try again."
+            "YouTube asked for a bot check, so it refused this download for now. "
+            "This happens after many downloads from the same internet connection. "
+            "Wait a few minutes and try again, or switch to another connection "
+            "(for example a phone hotspot). If the app runs on a server, set "
+            "YTDLP_COOKIES_B64 (a cookies.txt from a logged-in browser) or YTDLP_PROXY."
         )
     if "requested format is not available" in lower or "no video formats found" in lower:
         return (
