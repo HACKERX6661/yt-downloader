@@ -9,7 +9,17 @@ Paste a video link, get the file. Two parts:
 
 GitHub Pages cannot download videos by itself: YouTube rejects direct browser requests (CORS) and only serves media to the server's IP. On top of that, YouTube now only offers separate video-only and audio-only streams, so the backend downloads both, merges them into one MP4 with ffmpeg, and streams that file to the browser (deleting its temp copy afterwards).
 
-## Run the backend locally
+## Easiest way on your own PC (Windows)
+
+Double-click **`start.bat`**. The first run installs everything (about a minute); after that it starts in a few seconds. It opens the downloader at:
+
+```
+http://127.0.0.1:5000/
+```
+
+Keep the black window open while downloading and close it when you are done. The local server serves both the page and the downloading, so the browser never blocks the request. This works because YouTube only blocks hosting-provider IPs like Render's - home internet is fine.
+
+## Run the backend locally (manual)
 
 ```bash
 py -m venv .venv
@@ -28,7 +38,7 @@ curl -X POST http://127.0.0.1:5000/download -d "url=https://www.youtube.com/watc
 
 ## Test the page against your local backend
 
-Open `index.html?api=http://127.0.0.1:5000` (or set `DEFAULT_API` in `index.html`).
+While `python app.py` is running, open `http://127.0.0.1:5000/` - the backend serves the page itself. (Opening `index.html` from disk or from GitHub Pages and pointing it at `http://127.0.0.1:5000` with `?api=...` no longer works in Chrome: it blocks public pages from calling localhost.)
 
 ## Deploy the backend (Render)
 

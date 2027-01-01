@@ -26,10 +26,12 @@
         //    You can also test without editing this file: index.html?api=http://127.0.0.1:5000
         const DEFAULT_API = "https://my-yt-downloader-a0tv.onrender.com";
 
-        // 2) GitHub Pages only serves this static page. The actual downloading is done by
-        //    the Flask backend, because YouTube blocks direct browser requests (CORS) and
-        //    only accepts media requests from the server's IP.
-        const API_BASE = (new URLSearchParams(location.search).get("api") || DEFAULT_API)
+        // 2) Opened from your own PC (http://127.0.0.1:5000/, started by start.bat) the page
+        //    talks to that same local server. Opened from GitHub Pages it talks to DEFAULT_API,
+        //    because YouTube only accepts media requests from a server's IP, not the browser's.
+        //    ?api=... overrides both.
+        const IS_LOCAL = location.hostname === "127.0.0.1" || location.hostname === "localhost";
+        const API_BASE = (new URLSearchParams(location.search).get("api") || (IS_LOCAL ? location.origin : DEFAULT_API))
             .trim().replace(/\/+$/, "");
 
         const $ = (id) => document.getElementById(id);

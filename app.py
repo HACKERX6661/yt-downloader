@@ -6,7 +6,7 @@ import tempfile
 import urllib.parse
 
 import yt_dlp
-from flask import Flask, Response, jsonify, request, stream_with_context
+from flask import Flask, Response, jsonify, request, send_from_directory, stream_with_context
 
 app = Flask(__name__)
 
@@ -181,6 +181,14 @@ def add_cors_headers(resp):
 
 @app.get("/")
 def index():
+    # Serve the page itself too. When the backend runs on your own PC
+    # (start.bat opens http://127.0.0.1:5000/) the page and the API share one
+    # address, so the browser does not block the request to localhost.
+    return send_from_directory(os.path.dirname(os.path.abspath(__file__)), "index.html")
+
+
+@app.get("/health")
+def health():
     return jsonify(
         {
             "status": "ok",
