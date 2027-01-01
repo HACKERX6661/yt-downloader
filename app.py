@@ -39,7 +39,7 @@ SINGLE_FORMAT = "best[ext=mp4][vcodec!=none][acodec!=none]/best[acodec!=none]/be
 # on the IP and on which app/client the request claims to come from. The default
 # client is blocked on hosting providers' IPs, so if we hit that wall we retry
 # with other clients - they are blocked at different times.
-BOT_CHECK_CLIENTS = ("tv", "ios", "android_vr", "mweb", "web_embedded", "web_safari", "tv_simply")
+BOT_CHECK_CLIENTS = ("tv", "ios", "android_vr", "android", "web", "mweb", "web_embedded", "web_creator", "tv_embedded", "tv_simply")
 # Errors that another client might get past. Anything else (private video,
 # unsupported link, ...) is a definite answer and is reported straight away.
 CLIENT_RETRY_MARKERS = (
