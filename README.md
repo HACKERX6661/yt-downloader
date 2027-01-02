@@ -71,12 +71,15 @@ Each installer is a plain readable script. The macOS, Linux and Android ones are
 - **Clips** - tick "Download only a part" and enter a start and/or end time (`0:30`, `1:15`, `1:02:03` or plain seconds) to download just that piece. Needs ffmpeg; the file name gets " (clip)" added.
 - **Quality picker** - Best available, 1080p, 720p, 480p, 360p, or Audio only (M4A).
 - **Open Downloads folder** - in the app on your own PC, a button opens the folder where the browser saves your videos.
+- **Settings gear** - choose any folder on your PC as the save location (make a new folder right in the picker), optionally inside a `Direct Downloader` subfolder, or go back to the normal Downloads folder. The choice is remembered. Saving straight into a chosen folder uses the File System Access API, which needs Chrome or Edge (the app window already uses one of them); otherwise files use the browser's normal download.
+- **File name** - an optional "File name" box on the page names the saved file; leave it empty to keep the YouTube title. After a download into a chosen folder a **Rename** row appears to rename the file without downloading it again (the extension is kept, characters Windows does not allow are cleaned out).
+- **Ambient light** - a soft glow built from the video's thumbnail sits behind the preview player; in Settings you can turn it off and adjust **blur** (0-80 px), **spread** (100-200 %) and **fade in** (0-1000 ms).
 - **Recent downloads** - your last downloads are kept in this browser as chips; click one to download it again.
 - **Preview player + clip editor** - when a video is ready (or from the library) it can be played right in the app; set a start and end point on the timeline or type the times, and download just that piece as a clip.
 - **Community library** - every download is added to the shared library automatically, anonymously. If you type a name in the optional "Your name" box, it shows as "uploaded by" (leave it empty to stay anonymous). In the library anyone can **watch** a video on its watch page (with likes), download it with one click, or leave a like. The library has a **search box** (title or uploader) and **sorting** (newest / most liked).
 - **Own app window** - when installed, the app opens its own window (Edge or Chrome in app mode) instead of a browser tab.
 - **Automatic updates** - on every start the app compares its version with `version.json` on GitHub and shows an update bar with one click to install it.
-- **15 languages** - English, Deutsch, Español, Français, Português, Italiano, Polski, Русский, Українська, Türkçe, العربية (right-to-left), हिन्दी, 中文, 日本語, 한국어. The page picks your browser language automatically; the picker in the header changes it and remembers your choice.
+- **15 languages** - every string, including the settings window and rename texts, is translated in all of them: English, Deutsch, Español, Français, Português, Italiano, Polski, Русский, Українська, Türkçe, العربية (right-to-left), हिन्दी, 中文, 日本語, 한국어. The page picks your browser language automatically; the picker in the header changes it and remembers your choice.
 
 ## Community library
 

@@ -96,6 +96,17 @@
         @media (prefers-reduced-motion: reduce) {
             .fade-up, .blob, .drop-pulse, .tl-dot { animation: none; }
         }
+        /* ---------- stage player: fill the box + ambient glow ---------- */
+        #yt-player iframe { position: absolute; inset: 0; width: 100% !important; height: 100% !important; border: 0; }
+        #stage-glow-wrap { position: relative; isolation: isolate; }
+        .ambient-glow {
+            position: absolute; inset: 0; z-index: 0; border-radius: 1.25rem; pointer-events: none;
+            background-size: cover; background-position: center; background-repeat: no-repeat;
+            filter: blur(var(--amb-blur, 35px)) saturate(1.7) brightness(1.15);
+            transform: scale(var(--amb-spread, 1.3));
+            opacity: 0; transition: opacity var(--amb-fade, 300ms) ease;
+        }
+        .ambient-on .ambient-glow { opacity: .85; }
     </style>
 </head>
 <body class="min-h-screen text-white antialiased">
@@ -144,11 +155,18 @@
                 <h1 class="mt-4 text-4xl font-bold tracking-tight sm:text-5xl" data-i18n-html="app.title">Grab a <span class="text-gradient">video</span>.</h1>
                 <p class="mt-2 max-w-2xl text-gray-400" data-i18n="app.sub">Paste a YouTube link or drag one in from your browser. The file is saved straight to your Downloads folder.</p>
             </div>
-            <button id="open-folder" type="button" onclick="openDownloads()"
-                    class="glass-soft inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-xl px-4 py-2.5 text-sm font-medium text-gray-200 transition hover:bg-white/10 active:scale-[.98] sm:self-auto">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
-                <span data-i18n="app.openFolder">Open Downloads folder</span>
-            </button>
+            <div class="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-auto">
+                <button id="open-settings" type="button" onclick="openSettings()"
+                        class="glass-soft inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium text-gray-200 transition hover:bg-white/10 active:scale-[.98]">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+                    <span data-i18n="set.title">Settings</span>
+                </button>
+                <button id="open-folder" type="button" onclick="openDownloads()"
+                        class="glass-soft inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium text-gray-200 transition hover:bg-white/10 active:scale-[.98]">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+                    <span data-i18n="app.openFolder">Open Downloads folder</span>
+                </button>
+            </div>
         </div>
 
         <div id="update-bar" class="glass fade-up mt-5 hidden flex-col gap-3 rounded-2xl border-emerald-400/20 px-4 py-3 shadow-xl shadow-black/30 sm:flex-row sm:items-center sm:justify-between sm:px-5">
@@ -253,6 +271,12 @@
                     </div>
                     <p class="mt-2 text-xs leading-relaxed text-gray-500" data-i18n="app.nameHint">Optional. Pick any name you like - or leave it empty to stay anonymous.</p>
                 </div>
+                <div class="mt-4 rounded-xl border border-white/10 bg-white/[.03] px-4 py-3">
+                    <label for="save-name" class="mb-2 block text-xs font-semibold uppercase tracking-wider text-gray-400" data-i18n="app.fileName">File name</label>
+                    <input id="save-name" type="text" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-ph="app.fileNamePh" placeholder="Leave empty to use the YouTube title"
+                           class="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-gray-100 outline-none transition focus:border-indigo-400/60 focus:ring-4 focus:ring-indigo-500/15 placeholder-gray-600">
+                    <p class="mt-2 text-xs leading-relaxed text-gray-500" data-i18n="app.fileNameHint">Optional. Type any name for the saved file - or leave it empty to keep the YouTube title.</p>
+                </div>
                 <button id="btn" onclick="start()"
                         class="glow-btn mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-500 to-fuchsia-500 py-3.5 font-semibold transition hover:brightness-110 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
@@ -262,6 +286,14 @@
                     <div id="fill" class="h-full w-0 rounded-full bg-gradient-to-r from-indigo-400 to-fuchsia-400 transition-all duration-200"></div>
                 </div>
                 <p id="msg" class="mt-4 min-h-[1.25rem] break-words text-sm text-gray-400"></p>
+                <div id="rename-row" class="mt-2 hidden flex-wrap items-center gap-2">
+                    <input id="rename-input" type="text" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-aria="app.fileName" aria-label="File name"
+                           class="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/40 px-3 py-1.5 text-sm text-gray-100 outline-none transition focus:border-indigo-400/60 placeholder-gray-600">
+                    <button id="rename-btn" type="button" onclick="renameSavedFile()"
+                            class="glass-soft shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-gray-200 transition hover:bg-white/10 active:scale-[.98]">
+                        <span data-i18n="app.rename">Rename</span>
+                    </button>
+                </div>
                 <p class="mt-1 flex items-center justify-center gap-2 text-center text-xs text-gray-600">
                     <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
                     <span data-i18n="app.dropHint">or drag a YouTube link here from your browser</span>
@@ -279,10 +311,13 @@
                         <p class="mt-1 max-w-md text-sm leading-relaxed text-gray-500" data-i18n="app.stageEmpty">Paste a YouTube link on the left: the video shows up here, and you can pick the exact part you want to keep.</p>
                     </div>
                     <div id="stage-player" class="hidden">
-                        <div class="relative aspect-video w-full overflow-hidden rounded-2xl bg-black">
-                            <div id="yt-player" class="absolute inset-0 h-full w-full"></div>
-                            <div id="yt-fallback" class="absolute inset-0 hidden items-center justify-center bg-black">
-                                <img id="yt-fallback-img" alt="" referrerpolicy="no-referrer" class="h-full w-full object-cover opacity-70">
+                        <div id="stage-glow-wrap" class="relative">
+                            <div id="ambient-glow" class="ambient-glow" aria-hidden="true"></div>
+                            <div class="relative z-10 aspect-video w-full overflow-hidden rounded-2xl bg-black">
+                                <div id="yt-player" class="absolute inset-0 h-full w-full"></div>
+                                <div id="yt-fallback" class="absolute inset-0 hidden items-center justify-center bg-black">
+                                    <img id="yt-fallback-img" alt="" referrerpolicy="no-referrer" class="h-full w-full object-cover opacity-70">
+                                </div>
                             </div>
                         </div>
                         <div id="clip-editor" class="mt-4 hidden rounded-2xl border border-white/10 bg-black/25 p-4">
@@ -663,6 +698,40 @@
         </div>
     </div>
 
+    <!-- settings modal -->
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+        <div class="glass max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl p-5 shadow-2xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+            <div class="flex items-center justify-between gap-3">
+                <h2 id="settings-title" class="text-lg font-bold" data-i18n="set.title">Settings</h2>
+                <button type="button" onclick="closeSettings()" class="glass-soft rounded-lg px-3 py-1.5 text-sm text-gray-200 hover:bg-white/10" data-i18n="set.close">Done</button>
+            </div>
+            <h3 class="mt-5 text-xs font-semibold uppercase tracking-wider text-gray-400" data-i18n="set.saveTitle">Where videos are saved</h3>
+            <p id="set-folder-label" class="mt-2 break-words text-sm text-gray-200"></p>
+            <div class="mt-3 flex flex-wrap gap-2">
+                <button type="button" onclick="chooseFolder()" class="glass-soft rounded-xl px-4 py-2 text-sm font-medium text-gray-200 hover:bg-white/10" data-i18n="set.choose">Choose folder...</button>
+                <button type="button" onclick="resetFolder()" class="glass-soft rounded-xl px-4 py-2 text-sm font-medium text-gray-200 hover:bg-white/10" data-i18n="set.reset">Use default</button>
+            </div>
+            <label class="mt-3 flex cursor-pointer items-start gap-2 text-sm text-gray-300">
+                <input id="set-subfolder" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-indigo-500">
+                <span data-i18n="set.subfolder">Save in a Direct Downloader folder inside it</span>
+            </label>
+            <p class="mt-2 text-xs leading-relaxed text-gray-500" data-i18n="set.saveHint">Pick any folder on your PC, or make a new one right in the folder picker. With no folder chosen, files go to your normal Downloads folder.</p>
+            <h3 class="mt-6 text-xs font-semibold uppercase tracking-wider text-gray-400" data-i18n="set.ambient">Ambient light</h3>
+            <label class="mt-2 flex cursor-pointer items-center gap-2 text-sm text-gray-300">
+                <input id="set-amb-on" type="checkbox" class="h-4 w-4 shrink-0 cursor-pointer accent-indigo-500">
+                <span data-i18n="set.ambientOn">Glow behind the video</span>
+            </label>
+            <div class="mt-3 space-y-3">
+                <label class="block"><span class="flex justify-between text-xs text-gray-400"><span data-i18n="set.blur">Blur</span><span id="set-blur-val"></span></span>
+                    <input id="set-blur" type="range" min="0" max="80" step="1" class="mt-1 w-full accent-indigo-500"></label>
+                <label class="block"><span class="flex justify-between text-xs text-gray-400"><span data-i18n="set.spread">Spread</span><span id="set-spread-val"></span></span>
+                    <input id="set-spread" type="range" min="100" max="200" step="1" class="mt-1 w-full accent-indigo-500"></label>
+                <label class="block"><span class="flex justify-between text-xs text-gray-400"><span data-i18n="set.fade">Fade in</span><span id="set-fade-val"></span></span>
+                    <input id="set-fade" type="range" min="0" max="1000" step="10" class="mt-1 w-full accent-indigo-500"></label>
+            </div>
+        </div>
+    </div>
+
     <script src="i18n.js"></script>
     <script>
         // Where is this page opened from?
@@ -746,6 +815,8 @@
             clipDuration = 0; clipPlayhead = 0;
             showStage(false);
             $("clip-note-off").classList.add("hidden");
+            const amb0 = $("ambient-glow");
+            if (amb0) amb0.style.backgroundImage = "";
         }
 
         function renderPreview(info) {
@@ -769,6 +840,8 @@
                 if (img.getAttribute("src") !== info.thumbnail) img.src = info.thumbnail;
                 img.classList.remove("hidden");
             } else { img.removeAttribute("src"); img.classList.add("hidden"); }
+            const amb = $("ambient-glow");
+            if (amb) amb.style.backgroundImage = info.thumbnail ? 'url("' + String(info.thumbnail).replace(/["\\\n]/g, "") + '")' : "";
             const pl = $("preview-playlist");
             if (info.playlist && info.playlist.count) {
                 pl.textContent = t("info.playlist", { title: info.playlist.title || "", n: fmtCount(info.playlist.count) });
@@ -897,6 +970,8 @@
                 const target = document.createElement("div");
                 host.appendChild(target);
                 ytPlayer = new YT.Player(target, {
+                    width: "100%",
+                    height: "100%",
                     videoId: want,
                     playerVars: { rel: 0, playsinline: 1, modestbranding: 1 },
                     events: {
@@ -970,6 +1045,182 @@
             updateClipUi();
         });
 
+        // ---------------- settings: save folder + ambient light ----------------
+        const SETTINGS_KEY = "ddSettings";
+        const DEFAULT_SETTINGS = () => ({ ambient: { on: true, blur: 35, spread: 130, fade: 300 }, subfolder: true });
+        let settings = DEFAULT_SETTINGS();
+        try {
+            const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+            if (s && typeof s === "object") {
+                settings = Object.assign(DEFAULT_SETTINGS(), s);
+                settings.ambient = Object.assign(DEFAULT_SETTINGS().ambient, s.ambient || {});
+            }
+        } catch (e) {}
+        function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {} }
+        function applyAmbient() {
+            const a = settings.ambient;
+            const st = document.documentElement.style;
+            st.setProperty("--amb-blur", Math.max(0, Number(a.blur) || 0) + "px");
+            st.setProperty("--amb-spread", String(Math.max(1, (Number(a.spread) || 100) / 100)));
+            st.setProperty("--amb-fade", Math.max(0, Number(a.fade) || 0) + "ms");
+            const wrap = $("stage-glow-wrap");
+            if (wrap) wrap.classList.toggle("ambient-on", !!a.on);
+        }
+
+        // Folder handles live in IndexedDB (localStorage cannot store them).
+        function idbOpen() {
+            return new Promise((resolve, reject) => {
+                const rq = indexedDB.open("ddFiles", 1);
+                rq.onupgradeneeded = () => { try { rq.result.createObjectStore("kv"); } catch (e) {} };
+                rq.onsuccess = () => resolve(rq.result);
+                rq.onerror = () => reject(rq.error);
+            });
+        }
+        async function idbSet(key, value) {
+            const db = await idbOpen();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction("kv", "readwrite");
+                tx.objectStore("kv").put(value, key);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => reject(tx.error);
+            });
+        }
+        async function idbGet(key) {
+            const db = await idbOpen();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction("kv", "readonly");
+                const rq = tx.objectStore("kv").get(key);
+                rq.onsuccess = () => resolve(rq.result || null);
+                rq.onerror = () => reject(rq.error);
+            });
+        }
+
+        let saveDir = null;        // chosen folder (FileSystemDirectoryHandle) or null = normal Downloads
+        let lastSaved = null;      // { dir, name, blob } of the last file written into a chosen folder
+
+        function updateFolderLabel() {
+            const el = $("set-folder-label");
+            if (el) el.textContent = saveDir ? t("set.saveFolder", { name: saveDir.name || "folder" }) : t("set.saveDefault");
+        }
+        async function loadSaveDir() {
+            try { saveDir = await idbGet("saveDir"); } catch (e) { saveDir = null; }
+            updateFolderLabel();
+        }
+        async function ensureDirPermission() {
+            if (!saveDir) return false;
+            const opts = { mode: "readwrite" };
+            try {
+                if (typeof saveDir.queryPermission === "function") {
+                    if ((await saveDir.queryPermission(opts)) === "granted") return true;
+                    return (await saveDir.requestPermission(opts)) === "granted";
+                }
+                return true;
+            } catch (e) { return false; }
+        }
+        async function chooseFolder() {
+            if (typeof window.showDirectoryPicker !== "function") { alert(t("set.noPicker")); return; }
+            try {
+                const h = await window.showDirectoryPicker({ id: "ddSave", mode: "readwrite" });
+                saveDir = h;
+                try { await idbSet("saveDir", h); } catch (e) {}
+                updateFolderLabel();
+            } catch (e) { /* user cancelled */ }
+        }
+        async function resetFolder() {
+            saveDir = null;
+            try { await idbSet("saveDir", null); } catch (e) {}
+            updateFolderLabel();
+        }
+        window.openSettings = function () { syncSettingsUi(); $("settings-modal").classList.remove("hidden"); $("settings-modal").classList.add("flex"); };
+        window.closeSettings = function () { $("settings-modal").classList.add("hidden"); $("settings-modal").classList.remove("flex"); };
+        window.chooseFolder = chooseFolder;
+        window.resetFolder = resetFolder;
+
+        function syncSettingsUi() {
+            const a = settings.ambient;
+            $("set-amb-on").checked = !!a.on;
+            $("set-blur").value = a.blur;
+            $("set-spread").value = a.spread;
+            $("set-fade").value = a.fade;
+            $("set-blur-val").textContent = a.blur + " px";
+            $("set-spread-val").textContent = a.spread + "%";
+            $("set-fade-val").textContent = a.fade + " ms";
+            $("set-subfolder").checked = !!settings.subfolder;
+            updateFolderLabel();
+        }
+        (function initSettings() {
+            applyAmbient();
+            const on = $("set-amb-on"), blur = $("set-blur"), spread = $("set-spread"), fade = $("set-fade"), sub = $("set-subfolder");
+            on.addEventListener("change", () => { settings.ambient.on = on.checked; saveSettings(); applyAmbient(); });
+            blur.addEventListener("input", () => { settings.ambient.blur = Number(blur.value); $("set-blur-val").textContent = blur.value + " px"; saveSettings(); applyAmbient(); });
+            spread.addEventListener("input", () => { settings.ambient.spread = Number(spread.value); $("set-spread-val").textContent = spread.value + "%"; saveSettings(); applyAmbient(); });
+            fade.addEventListener("input", () => { settings.ambient.fade = Number(fade.value); $("set-fade-val").textContent = fade.value + " ms"; saveSettings(); applyAmbient(); });
+            sub.addEventListener("change", () => { settings.subfolder = sub.checked; saveSettings(); });
+            $("settings-modal").addEventListener("click", (ev) => { if (ev.target === $("settings-modal")) closeSettings(); });
+            document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("settings-modal").classList.contains("hidden")) closeSettings(); });
+            document.addEventListener("langchange", updateFolderLabel);
+            loadSaveDir();
+        })();
+
+        function safeFileName(name) {
+            let s = String(name || "").replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim();
+            s = s.replace(/^\.+|\.+$/g, "").trim();
+            if (s.length > 120) s = s.slice(0, 120).trim();
+            return s;
+        }
+
+        // Write the finished video straight into the chosen folder. Returns info or null.
+        async function saveToChosenFolder(blob, filename) {
+            if (!saveDir) return null;
+            if (!(await ensureDirPermission())) return null;
+            let dir = saveDir, folder = saveDir.name || "folder";
+            if (settings.subfolder) {
+                dir = await saveDir.getDirectoryHandle("Direct Downloader", { create: true });
+                folder = folder + "/Direct Downloader";
+            }
+            const fh = await dir.getFileHandle(filename, { create: true });
+            const w = await fh.createWritable();
+            await w.write(blob);
+            await w.close();
+            return { dir: dir, folder: folder, blob: blob, name: filename };
+        }
+
+        function showRenameRow(saved) {
+            const row = $("rename-row");
+            if (!saved) { row.classList.add("hidden"); row.classList.remove("flex"); return; }
+            $("rename-input").value = String(saved.name || "").replace(/\.[a-z0-9]{1,8}$/i, "");
+            row.classList.remove("hidden"); row.classList.add("flex");
+        }
+
+        async function renameSavedFile() {
+            if (!lastSaved) return;
+            const extM = /\.[a-z0-9]{1,8}$/i.exec(lastSaved.name);
+            const ext = extM ? extM[0] : "";
+            const base = safeFileName($("rename-input").value);
+            if (!base) { $("rename-input").focus(); return; }
+            const newName = base + ext;
+            if (newName === lastSaved.name) return;
+            try {
+                const oldHandle = await lastSaved.dir.getFileHandle(lastSaved.name);
+                if (typeof oldHandle.move === "function") {
+                    await oldHandle.move(newName);
+                } else {
+                    const fh = await lastSaved.dir.getFileHandle(newName, { create: true });
+                    const w = await fh.createWritable();
+                    await w.write(lastSaved.blob);
+                    await w.close();
+                    await lastSaved.dir.removeEntry(lastSaved.name);
+                }
+                lastSaved.name = newName;
+                if (statusState && statusState.downloadDone) statusState.downloadDone.name = newName;
+                $("rename-input").value = base;
+                $("msg").textContent = (statusState && statusState.downloadDone ? downloadDoneText(statusState.downloadDone) : "") + t("js.renamed", { name: newName });
+            } catch (e) {
+                $("msg").textContent = $("msg").textContent + " " + t("js.renameFail");
+            }
+        }
+        window.renameSavedFile = renameSavedFile;
+
         // ---------------- optional name shown in the library ("uploaded by") ----------------
         (function initShareName() {
             const input = $("share-name");
@@ -995,6 +1246,16 @@
             statusState = key ? { key: key, vars: vars || {}, isError: !!isError } : (raw ? { raw: raw, isError: !!isError } : null);
             msg.textContent = statusState ? (key ? t(key, statusState.vars) : raw) : "";
             msg.className = "mt-4 min-h-[1.25rem] break-words text-sm " + (isError ? "text-red-400" : "text-gray-400");
+        }
+
+        function downloadDoneText(info) {
+            let text = t("js.saved", { name: info.name, size: info.size });
+            if (info.folder) text += t("js.savedTo", { folder: info.folder });
+            if (info.suffix === "added") text += t("js.libAdded");
+            else if (info.suffix === "duplicate") text += t("js.libDup");
+            else if (info.suffix === "too_big") text += t("js.libTooBig", { size: info.size, limit: info.limit || 0 });
+            else if (info.suffix === "failed") text += t("js.libFail");
+            return text;
         }
 
         function setProgress(pct) {
@@ -1072,6 +1333,8 @@
 
             showStatus(null);
             setProgress(null);
+            lastSaved = null;
+            showRenameRow(null);
             if (!url) { showStatus("js.pasteFirst", {}, true); return; }
             if (!isHttpUrl(url)) { showStatus("js.badLink", {}, true); return; }
 
@@ -1128,7 +1391,9 @@
                     throw err;
                 }
 
-                const filename = filenameFrom(resp.headers.get("Content-Disposition"));
+                let filename = filenameFrom(resp.headers.get("Content-Disposition"));
+                const wanted = safeFileName($("save-name").value);
+                if (wanted) filename = wanted + ((/\.[a-z0-9]{1,8}$/i.exec(filename) || [""])[0]);
                 const total = Number(resp.headers.get("Content-Length")) || 0;
                 const readers = resp.body.getReader();
                 const chunks = [];
@@ -1150,27 +1415,28 @@
                 }
 
                 const blob = new Blob(chunks, { type: resp.headers.get("Content-Type") || "video/mp4" });
-                const link = document.createElement("a");
-                link.href = URL.createObjectURL(blob);
-                link.download = filename;
-                document.body.appendChild(link);
-                link.click();
-                link.remove();
-                setTimeout(() => URL.revokeObjectURL(link.href), 60 * 1000);
+                let savedInfo = null;
+                try { savedInfo = await saveToChosenFolder(blob, filename); } catch (e) { savedInfo = null; }
+                if (savedInfo) {
+                    lastSaved = { dir: savedInfo.dir, name: filename, blob: blob };
+                } else {
+                    lastSaved = null;
+                    const link = document.createElement("a");
+                    link.href = URL.createObjectURL(blob);
+                    link.download = filename;
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(() => URL.revokeObjectURL(link.href), 60 * 1000);
+                }
+                showRenameRow(savedInfo);
+                $("save-name").value = "";
 
                 const library = resp.headers.get("X-Library") || "off";
                 const libraryLimit = parseInt(resp.headers.get("X-Library-Limit") || "0", 10) || 0;
-                let done = t("js.saved", { name: filename, size: mb(blob.size) });
-                if (library === "added") done += t("js.libAdded");
-                else if (library === "duplicate") done += t("js.libDup");
-                else if (library === "too_big") {
-                  // Saving worked; only sharing is skipped because of the size limit.
-                  done += t("js.libTooBig", { size: mb(blob.size), limit: libraryLimit });
-                }
-                else if (library === "failed") done += t("js.libFail");
                 // remember the translated parts so a language switch re-renders correctly
-                statusState = { downloadDone: { name: filename, size: mb(blob.size), suffix: library, limit: libraryLimit }, isError: false };
-                $("msg").textContent = done;
+                statusState = { downloadDone: { name: filename, size: mb(blob.size), suffix: library, limit: libraryLimit, folder: savedInfo ? savedInfo.folder : "" }, isError: false };
+                $("msg").textContent = downloadDoneText(statusState.downloadDone);
                 $("msg").className = "mt-4 min-h-[1.25rem] break-words text-sm text-gray-400";
 
                 if (!hasClip) rememberDownload(url, filename.replace(/\.[a-z0-9]{2,5}$/i, ""), quality);
@@ -1581,13 +1847,7 @@
         document.addEventListener("langchange", () => {
             if (statusState) {
                 if (statusState.downloadDone) {
-                    const info = statusState.downloadDone;
-                    let text = t("js.saved", { name: info.name, size: info.size });
-                    if (info.suffix === "added") text += t("js.libAdded");
-                    else if (info.suffix === "duplicate") text += t("js.libDup");
-                    else if (info.suffix === "too_big") text += t("js.libTooBig", { size: info.size, limit: info.limit || 0 });
-                    else if (info.suffix === "failed") text += t("js.libFail");
-                    $("msg").textContent = text;
+                    $("msg").textContent = downloadDoneText(statusState.downloadDone);
                 } else if (statusState.key) {
                     $("msg").textContent = t(statusState.key, statusState.vars);
                 }
